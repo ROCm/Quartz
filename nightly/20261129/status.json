@@ -14,7 +14,7 @@
   "pytorch_enabled": true,
   "jax_enabled": true,
   "status_json_created": "2026-11-29T00:01:49Z",
-  "status_json_last_updated": "2026-11-29T10:26:04Z",
+  "status_json_last_updated": "2026-11-29T11:05:06Z",
   "summary": {
     "overall_status": "failure",
     "linux": {
@@ -68,8 +68,8 @@
         },
         "test": {
           "success": 40,
-          "failure": 25,
-          "in_progress": 3,
+          "failure": 27,
+          "in_progress": 1,
           "cancelled": 0,
           "skipped": 0
         },
@@ -423,10 +423,11 @@
       "test": {
         "linux": {
           "gfx94X-dcgpu": {
-            "status": "in_progress",
+            "status": "failure",
             "run_id": 46227667192,
             "run_attempt": 1,
             "started_at": "2026-11-29T07:38:47Z",
+            "completed_at": "2026-11-29T10:25:45Z",
             "variants": [
               {
                 "py": "3.11",
@@ -458,18 +459,20 @@
               {
                 "py": "3.11",
                 "torch": "nightly",
-                "status": "in_progress",
+                "status": "failure",
                 "run_id": 46227667192,
                 "run_attempt": 1,
-                "started_at": "2026-11-29T08:10:00Z"
+                "started_at": "2026-11-29T08:10:00Z",
+                "completed_at": "2026-11-29T10:25:45Z"
               }
             ]
           },
           "gfx110X-all": {
-            "status": "in_progress",
+            "status": "failure",
             "run_id": 46227667192,
             "run_attempt": 1,
             "started_at": "2026-11-29T07:39:49Z",
+            "completed_at": "2026-11-29T10:26:17Z",
             "variants": [
               {
                 "py": "3.11",
@@ -501,10 +504,11 @@
               {
                 "py": "3.11",
                 "torch": "nightly",
-                "status": "in_progress",
+                "status": "failure",
                 "run_id": 46227667192,
                 "run_attempt": 1,
-                "started_at": "2026-11-29T08:11:05Z"
+                "started_at": "2026-11-29T08:11:05Z",
+                "completed_at": "2026-11-29T10:26:17Z"
               }
             ]
           },

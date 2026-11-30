@@ -14,7 +14,7 @@
   "pytorch_enabled": true,
   "jax_enabled": true,
   "status_json_created": "2026-11-30T00:01:47Z",
-  "status_json_last_updated": "2026-11-30T08:16:15Z",
+  "status_json_last_updated": "2026-11-30T08:20:24Z",
   "summary": {
     "overall_status": "failure",
     "linux": {
@@ -68,8 +68,8 @@
         },
         "test": {
           "success": 47,
-          "failure": 2,
-          "in_progress": 19,
+          "failure": 12,
+          "in_progress": 9,
           "cancelled": 0,
           "skipped": 0
         },
@@ -267,6 +267,10 @@
       "build": {
         "linux": {
           "status": "success",
+          "run_id": 46355455215,
+          "run_attempt": 1,
+          "started_at": "2026-11-30T04:47:43Z",
+          "completed_at": "2026-11-30T08:15:28Z",
           "variants": [
             {
               "py": "3.12",
@@ -320,7 +324,7 @@
               "run_id": 46355455215,
               "run_attempt": 1,
               "started_at": "2026-11-30T04:47:44Z",
-              "completed_at": "2026-11-30T07:18:19Z"
+              "completed_at": "2026-11-30T08:15:28Z"
             },
             {
               "py": "3.14",
@@ -623,7 +627,6 @@
             "run_id": 46355455215,
             "run_attempt": 1,
             "started_at": "2026-11-30T07:18:25Z",
-            "completed_at": "2026-11-30T07:18:19Z",
             "variants": [
               {
                 "py": "3.11",
@@ -667,7 +670,6 @@
             "run_id": 46355455215,
             "run_attempt": 1,
             "started_at": "2026-11-30T07:19:19Z",
-            "completed_at": "2026-11-30T07:18:19Z",
             "variants": [
               {
                 "py": "3.11",
@@ -711,7 +713,6 @@
             "run_id": 46355455215,
             "run_attempt": 1,
             "started_at": "2026-11-30T07:18:25Z",
-            "completed_at": "2026-11-30T07:18:19Z",
             "variants": [
               {
                 "py": "3.11",
@@ -755,7 +756,7 @@
             "run_id": 46355455215,
             "run_attempt": 1,
             "started_at": "2026-11-30T07:27:35Z",
-            "completed_at": "2026-11-30T07:18:19Z",
+            "completed_at": "2026-11-30T08:01:04Z",
             "variants": [
               {
                 "py": "3.11",
@@ -795,10 +796,11 @@
             ]
           },
           "gfx125X-dcgpu": {
-            "status": "in_progress",
+            "status": "failure",
             "run_id": 46355455215,
             "run_attempt": 1,
             "started_at": "2026-11-30T04:47:19Z",
+            "completed_at": "2026-11-30T07:18:19Z",
             "variants": [
               {
                 "py": "3.11",
@@ -830,10 +832,11 @@
               {
                 "py": "3.11",
                 "torch": "nightly",
-                "status": "in_progress",
+                "status": "failure",
                 "run_id": 46355455215,
                 "run_attempt": 1,
-                "started_at": "2026-11-30T04:47:19Z"
+                "started_at": "2026-11-30T04:47:19Z",
+                "completed_at": "2026-11-30T07:18:19Z"
               }
             ]
           },
@@ -842,7 +845,6 @@
             "run_id": 46355455215,
             "run_attempt": 1,
             "started_at": "2026-11-30T07:24:07Z",
-            "completed_at": "2026-11-30T07:18:19Z",
             "variants": [
               {
                 "py": "3.11",
@@ -886,7 +888,6 @@
             "run_id": 46355455215,
             "run_attempt": 1,
             "started_at": "2026-11-30T07:18:37Z",
-            "completed_at": "2026-11-30T07:18:19Z",
             "variants": [
               {
                 "py": "3.11",
@@ -926,10 +927,11 @@
             ]
           },
           "gfx900": {
-            "status": "in_progress",
+            "status": "failure",
             "run_id": 46355455215,
             "run_attempt": 1,
             "started_at": "2026-11-30T04:47:19Z",
+            "completed_at": "2026-11-30T07:18:19Z",
             "variants": [
               {
                 "py": "3.11",
@@ -961,18 +963,20 @@
               {
                 "py": "3.11",
                 "torch": "nightly",
-                "status": "in_progress",
+                "status": "failure",
                 "run_id": 46355455215,
                 "run_attempt": 1,
-                "started_at": "2026-11-30T04:47:19Z"
+                "started_at": "2026-11-30T04:47:19Z",
+                "completed_at": "2026-11-30T07:18:19Z"
               }
             ]
           },
           "gfx90c": {
-            "status": "in_progress",
+            "status": "failure",
             "run_id": 46355455215,
             "run_attempt": 1,
             "started_at": "2026-11-30T04:47:19Z",
+            "completed_at": "2026-11-30T07:18:19Z",
             "variants": [
               {
                 "py": "3.11",
@@ -1004,18 +1008,20 @@
               {
                 "py": "3.11",
                 "torch": "nightly",
-                "status": "in_progress",
+                "status": "failure",
                 "run_id": 46355455215,
                 "run_attempt": 1,
-                "started_at": "2026-11-30T04:47:19Z"
+                "started_at": "2026-11-30T04:47:19Z",
+                "completed_at": "2026-11-30T07:18:19Z"
               }
             ]
           },
           "gfx906": {
-            "status": "in_progress",
+            "status": "failure",
             "run_id": 46355455215,
             "run_attempt": 1,
             "started_at": "2026-11-30T04:47:19Z",
+            "completed_at": "2026-11-30T07:18:19Z",
             "variants": [
               {
                 "py": "3.11",
@@ -1047,18 +1053,20 @@
               {
                 "py": "3.11",
                 "torch": "nightly",
-                "status": "in_progress",
+                "status": "failure",
                 "run_id": 46355455215,
                 "run_attempt": 1,
-                "started_at": "2026-11-30T04:47:19Z"
+                "started_at": "2026-11-30T04:47:19Z",
+                "completed_at": "2026-11-30T07:18:19Z"
               }
             ]
           },
           "gfx908": {
-            "status": "in_progress",
+            "status": "failure",
             "run_id": 46355455215,
             "run_attempt": 1,
             "started_at": "2026-11-30T04:47:19Z",
+            "completed_at": "2026-11-30T07:18:19Z",
             "variants": [
               {
                 "py": "3.11",
@@ -1090,18 +1098,20 @@
               {
                 "py": "3.11",
                 "torch": "nightly",
-                "status": "in_progress",
+                "status": "failure",
                 "run_id": 46355455215,
                 "run_attempt": 1,
-                "started_at": "2026-11-30T04:47:19Z"
+                "started_at": "2026-11-30T04:47:19Z",
+                "completed_at": "2026-11-30T07:18:19Z"
               }
             ]
           },
           "gfx101X-dgpu": {
-            "status": "in_progress",
+            "status": "failure",
             "run_id": 46355455215,
             "run_attempt": 1,
             "started_at": "2026-11-30T04:47:19Z",
+            "completed_at": "2026-11-30T07:18:19Z",
             "variants": [
               {
                 "py": "3.11",
@@ -1133,18 +1143,20 @@
               {
                 "py": "3.11",
                 "torch": "nightly",
-                "status": "in_progress",
+                "status": "failure",
                 "run_id": 46355455215,
                 "run_attempt": 1,
-                "started_at": "2026-11-30T04:47:19Z"
+                "started_at": "2026-11-30T04:47:19Z",
+                "completed_at": "2026-11-30T07:18:19Z"
               }
             ]
           },
           "gfx103X-all": {
-            "status": "in_progress",
+            "status": "failure",
             "run_id": 46355455215,
             "run_attempt": 1,
             "started_at": "2026-11-30T04:47:19Z",
+            "completed_at": "2026-11-30T07:18:19Z",
             "variants": [
               {
                 "py": "3.11",
@@ -1176,18 +1188,20 @@
               {
                 "py": "3.11",
                 "torch": "nightly",
-                "status": "in_progress",
+                "status": "failure",
                 "run_id": 46355455215,
                 "run_attempt": 1,
-                "started_at": "2026-11-30T04:47:19Z"
+                "started_at": "2026-11-30T04:47:19Z",
+                "completed_at": "2026-11-30T07:18:19Z"
               }
             ]
           },
           "gfx1150": {
-            "status": "in_progress",
+            "status": "failure",
             "run_id": 46355455215,
             "run_attempt": 1,
             "started_at": "2026-11-30T04:47:19Z",
+            "completed_at": "2026-11-30T07:18:19Z",
             "variants": [
               {
                 "py": "3.11",
@@ -1219,18 +1233,20 @@
               {
                 "py": "3.11",
                 "torch": "nightly",
-                "status": "in_progress",
+                "status": "failure",
                 "run_id": 46355455215,
                 "run_attempt": 1,
-                "started_at": "2026-11-30T04:47:19Z"
+                "started_at": "2026-11-30T04:47:19Z",
+                "completed_at": "2026-11-30T07:18:19Z"
               }
             ]
           },
           "gfx1152": {
-            "status": "in_progress",
+            "status": "failure",
             "run_id": 46355455215,
             "run_attempt": 1,
             "started_at": "2026-11-30T04:47:19Z",
+            "completed_at": "2026-11-30T07:18:19Z",
             "variants": [
               {
                 "py": "3.11",
@@ -1262,18 +1278,20 @@
               {
                 "py": "3.11",
                 "torch": "nightly",
-                "status": "in_progress",
+                "status": "failure",
                 "run_id": 46355455215,
                 "run_attempt": 1,
-                "started_at": "2026-11-30T04:47:19Z"
+                "started_at": "2026-11-30T04:47:19Z",
+                "completed_at": "2026-11-30T07:18:19Z"
               }
             ]
           },
           "gfx1153": {
-            "status": "in_progress",
+            "status": "failure",
             "run_id": 46355455215,
             "run_attempt": 1,
             "started_at": "2026-11-30T04:47:19Z",
+            "completed_at": "2026-11-30T07:18:19Z",
             "variants": [
               {
                 "py": "3.11",
@@ -1305,10 +1323,11 @@
               {
                 "py": "3.11",
                 "torch": "nightly",
-                "status": "in_progress",
+                "status": "failure",
                 "run_id": 46355455215,
                 "run_attempt": 1,
-                "started_at": "2026-11-30T04:47:19Z"
+                "started_at": "2026-11-30T04:47:19Z",
+                "completed_at": "2026-11-30T07:18:19Z"
               }
             ]
           },
@@ -1317,7 +1336,6 @@
             "run_id": 46355455215,
             "run_attempt": 1,
             "started_at": "2026-11-30T07:18:25Z",
-            "completed_at": "2026-11-30T07:18:19Z",
             "variants": [
               {
                 "py": "3.11",

@@ -29,11 +29,13 @@ API overview:
     |- build_variant, therock_commit             build provenance (2.1; None if absent)
     |- pytorch_enabled, jax_enabled              which pipelines this release built
     |- trigger_workflow_run_id, trigger_run_attempt  owning orchestrator run (id, attempt)
+    |- trigger_repository                        owner/repo of that run (ROCm/rockrel if absent)
     |- schema_version, created_at, completed_at   more metadata
     |- overall_status                            worst-of rollup across platforms
     |- is_complete                               True once the build has finished
     |- build_id                                  (rocm_version, build_date) dedup key
     |- raw, pipelines                            escape hatch to the raw dicts
+    |- rocm_build_run_id(platform)               trigger run ID after platform ROCm build succeeds
     |- platforms()                               names present, e.g. ["linux"]
     `- platform(name) -> PlatformStatus
        |- status                                 worst-of rollup for the platform
@@ -85,7 +87,7 @@ import json
 import urllib.request
 from enum import StrEnum
 from pathlib import Path
-from urllib.parse import urljoin
+from urllib.parse import quote, urljoin
 
 # latest nightly status.json published by Quartz for TheRock releases.
 DEFAULT_SOURCE = (
@@ -105,6 +107,13 @@ PIPELINES = ("rocm", "pytorch", "jax", "native_packages")
 # accepted; a different major signals a breaking layout change and is rejected by
 # load_status. See docs/status-json/status_json_reference.jsonc.
 SUPPORTED_SCHEMA_MAJOR = 2
+
+# Repository assumed for a pre-2.3 document, which does not record
+# trigger_repository. Quartz only published documents for workflows triggered
+# from ROCm/rockrel before 2.3. From 2.3 on the key is always present, so its
+# absence is an error.
+LEGACY_TRIGGER_REPOSITORY = "ROCm/rockrel"
+LEGACY_TRIGGER_REPOSITORY_SCHEMAS = ("2.0", "2.1", "2.2")
 
 
 class UnsupportedSchemaError(ValueError):
@@ -147,7 +156,9 @@ def build_tarball_url(
     TheRock names distribution tarballs
     therock-dist-{platform}-{target}[-tests]-{version}.tar.gz and publishes
     them under a shared base directory. This builds that name and joins it to
-    the base URL.
+    the base URL. Special characters in the filename (for example "+" in bkc
+    versions) are percent-encoded by urllib.parse.quote: each one becomes "%"
+    followed by two hex digits, so "+" turns into "%2B".
 
     platform is linux or windows. target is either "multiarch" or a GPU target
     exactly as it appears in the filename, for example "gfx90a", "gfx94X-dcgpu",
@@ -158,7 +169,7 @@ def build_tarball_url(
     filename = f"therock-dist-{platform}-{target}{tests_segment}-{version}.tar.gz"
     if not base_url.endswith("/"):
         base_url = base_url + "/"
-    return base_url + filename
+    return base_url + quote(filename)
 
 
 class PlatformStatus:
@@ -324,8 +335,8 @@ class StatusDocument:
 
     @property
     def build_variant(self) -> str | None:
-        """Build flavor this release was produced with: "release", or a
-        sanitizer build such as "asan" (added in schema 2.1).
+        """Build flavor this release was produced with: "release", or
+        "asan-debug" for the ASAN build (added in schema 2.1).
 
         Three states, deliberately distinct: None means the key is absent -- a
         pre-2.1 document that predates the field, so the producer cannot tell
@@ -372,6 +383,28 @@ class StatusDocument:
         return self._data.get("trigger_workflow_run_id")
 
     @property
+    def trigger_repository(self) -> str:
+        """GitHub owner/repo that runs trigger_workflow_run_id (e.g.
+        "ROCm/rockrel").
+
+        LEGACY_TRIGGER_REPOSITORY for a schema 2.0 - 2.2 document, which does
+        not record it. Raises ValueError if it is missing from any other schema
+        version, or is not owner/repo.
+        """
+        repository = self._data.get("trigger_repository")
+        if repository is None:
+            if self.schema_version in LEGACY_TRIGGER_REPOSITORY_SCHEMAS:
+                return LEGACY_TRIGGER_REPOSITORY
+            raise ValueError(
+                "No trigger_repository in status.json (schema_version "
+                f"{self.schema_version!r})"
+            )
+        parts = repository.split("/") if type(repository) is str else []
+        if len(parts) != 2 or not all(parts):
+            raise ValueError(f"Invalid trigger_repository: {repository!r}")
+        return repository
+
+    @property
     def trigger_run_attempt(self) -> int | None:
         """Attempt number of the owning orchestrator run, or None if absent. A
         GitHub re-run keeps the same trigger_workflow_run_id but bumps this, so
@@ -402,6 +435,21 @@ class StatusDocument:
     def pipelines(self) -> dict:
         """The detailed pipelines tree as a raw dict (per-arch, per-variant)."""
         return self._data.get("pipelines", {})
+
+    def rocm_build_run_id(self, platform: str) -> int:
+        """Return the trigger workflow run ID once the platform's ROCm build succeeds."""
+        platform_status = self.platform(platform)
+        build_status = (
+            platform_status.pipeline_build_status("rocm") if platform_status else None
+        )
+        run_id = self.trigger_workflow_run_id
+        if build_status != Status.success:
+            raise ValueError(
+                f"No successful ROCm build for {platform} (status {build_status!r}, run ID {run_id!r})"
+            )
+        if type(run_id) is not int or run_id <= 0:
+            raise ValueError(f"Invalid trigger_workflow_run_id: {run_id!r}")
+        return run_id
 
     def platforms(self) -> list[str]:
         """Names of the platforms present in the summary (linux and/or windows)."""
@@ -542,8 +590,31 @@ def main() -> None:
         default=DEFAULT_SOURCE,
         help="URL or local path to a status.json (default: latest nightly)",
     )
+    query = parser.add_mutually_exclusive_group()
+    query.add_argument(
+        "--get-run-id",
+        choices=("linux", "windows"),
+        metavar="PLATFORM",
+        help="Print the trigger workflow run ID if the platform ROCm build succeeded",
+    )
+    query.add_argument(
+        "--get-repo",
+        action="store_true",
+        help="Print the trigger workflow repository (owner/repo); "
+        f"{LEGACY_TRIGGER_REPOSITORY} for documents that do not record it",
+    )
     args = parser.parse_args()
-    _print_summary(load_status(args.source))
+    status = load_status(args.source)
+    if not (args.get_run_id or args.get_repo):
+        _print_summary(status)
+        return
+    try:
+        if args.get_run_id:
+            print(status.rocm_build_run_id(args.get_run_id))
+        else:
+            print(status.trigger_repository)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
 
 
 if __name__ == "__main__":

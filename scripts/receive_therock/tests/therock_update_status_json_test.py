@@ -25,7 +25,8 @@ import os
 import subprocess
 import sys
 import time
-from datetime import datetime, timezone
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -35,6 +36,7 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 import therock_update_status_json as tusj  # noqa: E402
+from therock_classify import classify  # noqa: E402
 from therock_status_document import Status, StatusDocument  # noqa: E402
 from therock_types import (  # noqa: E402
     ORCHESTRATOR_SPECS,
@@ -57,6 +59,15 @@ def _frozen_clock(monkeypatch: pytest.MonkeyPatch) -> None:
         tusj,
         "_utc_now",
         lambda: datetime(2026, 6, 24, 0, 0, tzinfo=timezone.utc),
+    )
+
+
+@pytest.fixture
+def asan_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
+    # `asan-debug` documents are implemented but not produced (see
+    # `tusj._TRACKED_BUILD_VARIANTS`); tests of that implementation track it.
+    monkeypatch.setattr(
+        tusj, "_TRACKED_BUILD_VARIANTS", frozenset({"release", "asan-debug"})
     )
 
 
@@ -94,7 +105,7 @@ def _run(
         env={},
         parent_workflow=None,
         referenced_workflows=[],
-        trigger_workflow_run_id=None,
+        trigger_workflow_run_id=27797822902,
         jobs=[],
         classification=Classification(
             platform=platform,
@@ -102,6 +113,7 @@ def _run(
             pipeline_phase=pipeline_phase,
             architectures=architectures,
             release_version=_RELEASE_VERSION,
+            build_variant="release",
         ),
     )
 
@@ -157,13 +169,16 @@ def _prerelease_leaf_run() -> WorkflowRunRecord:
 def _run_nightly_build_good(repo_dir: Path, date: str) -> None:
     """Emit a full leaf+orchestrator nightly build that finalizes all-green under
     nightly/<date>/. build_date follows created_at (not the version), so the date
-    is set there."""
+    is set there. Each build is its own release run, so the date doubles as its
+    owner run id: leaves route through it."""
     version = f"7.14.0a{date}"
     when = datetime(
         int(date[:4]), int(date[4:6]), int(date[6:8]), 15, 8, tzinfo=timezone.utc
     )
     for factory in (_leaf_run, _orchestrator_run):
         run = factory()
+        run.workflow_run_id = int(date)
+        run.trigger_workflow_run_id = int(date)
         run.rocm_version = version
         run.classification.release_version = version
         run.created_at = when
@@ -176,6 +191,8 @@ def _event(
     event_type: str = "workflow_run_completed",
     repository: str = "ROCm/rockrel",
 ) -> TheRockDispatchEvent:
+    # Mirror classify(), which copies the envelope repository onto the run.
+    workflow_run.classification.repository = repository
     return TheRockDispatchEvent(
         event_type=event_type,
         repository=repository,
@@ -193,6 +210,10 @@ def _load(status_path: Path) -> StatusDocument:
 
 def _nightly_status_path(repo_dir: Path) -> Path:
     return repo_dir / "nightly" / _NIGHTLY_DATE / "status.json"
+
+
+def _nightly_asan_status_path(repo_dir: Path) -> Path:
+    return repo_dir / "nightly" / _NIGHTLY_DATE / "status_asan-debug.json"
 
 
 def _establish_owner(
@@ -242,8 +263,8 @@ def _setup_run(
 ) -> WorkflowRunRecord:
     """A completed setup_multi_arch.yml run. It executes via `workflow_call`, so
     its run id equals the top-level orchestrator's -- letting it anchor
-    ownership before any leaf lands. `build_variant='asan'` must never own the
-    normal release document."""
+    ownership before any leaf lands. `build_variant='asan-debug'` must never own
+    the normal release document."""
     run = _run(
         path=".github/workflows/setup_multi_arch.yml",
         platform="",
@@ -315,14 +336,9 @@ def test_rocm_test_events_populate_test_rollup(tmp_path: Path) -> None:
     assert set(doc.pipelines.rocm.test["linux"].keys()) == {"gfx942", "gfx1201"}
 
 
-def test_version_less_test_event_routes_by_run_date(tmp_path: Path) -> None:
-    # Test workflows are dispatched without a version input, so their events
-    # carry no release_version. Routing falls back to the run date (created_at),
-    # landing in the same dated document a build leaf seeded.
-    _establish_owner(tmp_path)
-    tusj.update_status_json(
-        _event(_leaf_run()), repo_dir=tmp_path, commit_and_push=False
-    )
+def _version_less_test_run(release_type: str, head_branch: str) -> WorkflowRunRecord:
+    """A `test_artifacts.yml` run: dispatched without a version input, so it
+    carries no release_version and reaches its document only through its owner."""
     test_run = _run(
         path=".github/workflows/test_artifacts.yml",
         platform="linux",
@@ -330,8 +346,22 @@ def test_version_less_test_event_routes_by_run_date(tmp_path: Path) -> None:
         pipeline_phase="test",
         architectures=["gfx942"],
     )
+    test_run.release_type = release_type
+    test_run.head_branch = head_branch
     test_run.rocm_version = ""
     test_run.classification.release_version = ""
+    return test_run
+
+
+def test_version_less_test_event_routes_through_owner(tmp_path: Path) -> None:
+    # The test run starts after UTC midnight, so its run date is a day past the
+    # nightly it tests; routing through its owner still lands it in that nightly.
+    _establish_owner(tmp_path)
+    tusj.update_status_json(
+        _event(_leaf_run()), repo_dir=tmp_path, commit_and_push=False
+    )
+    test_run = _version_less_test_run("nightly", "main")
+    test_run.created_at = datetime(2026, 6, 20, 0, 12, tzinfo=timezone.utc)
 
     out = tusj.update_status_json(
         _event(test_run), repo_dir=tmp_path, commit_and_push=False
@@ -341,11 +371,66 @@ def test_version_less_test_event_routes_by_run_date(tmp_path: Path) -> None:
     # The build leaf's version is preserved; the test rollup is populated.
     assert doc.rocm_version == _RELEASE_VERSION
     assert doc.summary.linux.rocm.test.success == 1
+    # Only the owner stamps build_date; the post-midnight test does not move it.
+    assert doc.build_date == _NIGHTLY_DATE
+
+
+def test_version_less_prerelease_test_event_routes_through_owner(
+    tmp_path: Path,
+) -> None:
+    # Issue #130: a prerelease test_artifacts.yml event raised on its empty
+    # release_version instead of recording its result.
+    _establish_owner(tmp_path, release_type="prerelease", version=_PRERELEASE_VERSION)
+
+    out = tusj.update_status_json(
+        _event(_version_less_test_run("prerelease", _PRERELEASE_BRANCH)),
+        repo_dir=tmp_path,
+        commit_and_push=False,
+    )
+    assert out == tmp_path / "prerelease" / "7.14" / "7.14.0rc1" / "status.json"
+    assert _load(out).summary.linux.rocm.test.success == 1
+
+
+def test_version_less_bkc_test_event_routes_through_owner(tmp_path: Path) -> None:
+    # Issue #130: the bkc twin of the prerelease case above.
+    _establish_owner(tmp_path, release_type="nightly-bkc", version=_BKC_VERSION)
+
+    out = tusj.update_status_json(
+        _event(_version_less_test_run("nightly-bkc", _BKC_BRANCH)),
+        repo_dir=tmp_path,
+        commit_and_push=False,
+    )
+    assert out == _bkc_status_path(tmp_path)
+    assert _load(out).summary.linux.rocm.test.success == 1
+
+
+def test_leaf_never_creates_a_document(tmp_path: Path) -> None:
+    # Only a setup or top-level orchestrator run creates a document; a versioned
+    # leaf arriving before its owner anchored one writes nothing.
+    out = tusj.update_status_json(
+        _event(_leaf_run()), repo_dir=tmp_path, commit_and_push=False
+    )
+    assert out is None
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_version_less_leaf_without_owned_document_is_skipped(tmp_path: Path) -> None:
+    # The only document belongs to another run (e.g. a newer re-dispatch took it
+    # over), so a version-less test of the superseded run has nowhere to land.
+    _establish_owner(tmp_path, 29079513704)
+    out = tusj.update_status_json(
+        _event(_version_less_test_run("nightly", "main")),
+        repo_dir=tmp_path,
+        commit_and_push=False,
+    )
+    assert out is None
+    assert _load(_nightly_status_path(tmp_path)).pipelines.rocm.test == {}
 
 
 def test_version_less_in_progress_test_event_does_not_crash(tmp_path: Path) -> None:
-    # The started (in_progress) event also carries no version; it must route by
-    # run date instead of raising on an empty release_version.
+    # The started (in_progress) event also carries no version; it must route
+    # through its owner instead of raising on an empty release_version.
+    _establish_owner(tmp_path)
     test_run = _run(
         path=".github/workflows/test_artifacts.yml",
         platform="linux",
@@ -366,12 +451,21 @@ def test_version_less_in_progress_test_event_does_not_crash(tmp_path: Path) -> N
     assert out == _nightly_status_path(tmp_path)
 
 
-def test_native_install_test_event_is_skipped(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("workflow", "platform"),
+    [
+        ("test_native_linux_packages_install.yml", "linux"),
+        ("test_native_windows_packages_install.yml", "windows"),
+    ],
+)
+def test_native_install_test_event_is_skipped(
+    tmp_path: Path, workflow: str, platform: str
+) -> None:
     # Native install tests are async sanity checks with no per-arch payload and
     # no native_packages test slot; they must be skipped, not raise.
     native_test = _run(
-        path=".github/workflows/test_native_linux_packages_install.yml",
-        platform="linux",
+        path=f".github/workflows/{workflow}",
+        platform=platform,
         pipeline_type="native_packages",
         pipeline_phase="test",
         architectures=[],
@@ -513,9 +607,10 @@ def test_newer_owner_resets_enable_flags_and_build_metadata_to_default(
     tmp_path: Path,
 ) -> None:
     # A newer owner (re-dispatched release) must not inherit the previous run's
-    # disabled pytorch/jax or its stamped build metadata -- it gets a fresh
-    # default until its own setup run restamps. Seed the older owner via a setup
-    # run, the only event that stamps both the enable-flags and build metadata.
+    # disabled pytorch/jax or its stamped TheRock commit -- it gets a fresh
+    # default until its own setup run restamps. The newer orchestrator restamps
+    # only its own build variant. Seed the older owner via a setup run, the only
+    # event that stamps both the enable-flags and the commit.
     older = _setup_run(
         100,
         therock_commit="0123456789abcdef0123456789abcdef01234567",
@@ -539,16 +634,16 @@ def test_newer_owner_resets_enable_flags_and_build_metadata_to_default(
     assert doc.trigger_workflow_run_id == 200
     assert doc.pytorch_enabled is True
     assert doc.jax_enabled is True
-    assert doc.build_variant == ""
+    assert doc.build_variant == "release"
     assert doc.therock_commit == ""
 
 
 def test_setup_fills_build_metadata_after_orchestrator_owns(tmp_path: Path) -> None:
     # The top-level orchestrator's in-progress event can record ownership before
-    # the setup run completes; it carries no build metadata, so the document
-    # stays at its "no signal" default until the later setup completion (which
-    # shares the orchestrator's run id via workflow_call, so it is never
-    # superseded) fills build_variant/therock_commit in.
+    # the setup run completes; it stamps its build variant but carries no TheRock
+    # commit, so the commit stays at its "no signal" default until the later
+    # setup completion (which shares the orchestrator's run id via workflow_call,
+    # so it is never superseded) fills it in.
     orch = _orchestrator_run()
     orch.workflow_run_id = 27797822902
     orch.conclusion = None
@@ -559,7 +654,7 @@ def test_setup_fills_build_metadata_after_orchestrator_owns(tmp_path: Path) -> N
         commit_and_push=False,
     )
     doc = _load(_nightly_status_path(tmp_path))
-    assert doc.build_variant == ""
+    assert doc.build_variant == "release"
     assert doc.therock_commit == ""
 
     setup = _setup_run(
@@ -593,19 +688,110 @@ def test_older_orchestrator_start_does_not_override_newer_owner(
     assert doc.trigger_workflow_run_id == 29079513704
 
 
-def test_ownerless_non_pytorch_leaf_is_rejected(
-    tmp_path: Path,
+def _owner_event(
+    run_id: int, *, attempt: int = 1, repository: str = "ROCm/rockrel"
+) -> TheRockDispatchEvent:
+    """In-progress top-level orchestrator event from `repository`."""
+    orch = _orchestrator_run()
+    orch.workflow_run_id = run_id
+    orch.run_attempt = attempt
+    orch.conclusion = None
+    orch.status = "in_progress"
+    return _event(orch, event_type="workflow_run_in_progress", repository=repository)
+
+
+def test_owner_records_trigger_repository(tmp_path: Path) -> None:
+    # The owning orchestrator's repository is stamped with its run id, and a
+    # leaf of that run leaves it untouched.
+    tusj.update_status_json(
+        _owner_event(27797822902), repo_dir=tmp_path, commit_and_push=False
+    )
+    tusj.update_status_json(
+        _event(_leaf_run()), repo_dir=tmp_path, commit_and_push=False
+    )
+    data = json.loads(_nightly_status_path(tmp_path).read_text(encoding="utf-8"))
+    assert data["schema_version"] == "2.3"
+    assert data["trigger_workflow_run_id"] == 27797822902
+    assert data["trigger_repository"] == "ROCm/rockrel"
+
+
+def test_newer_owner_replaces_trigger_repository_with_run_id(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # An ownerless leaf that is NOT a pytorch run cannot be admitted by version
-    # match: only `pipeline_type == "pytorch"` may use the version-match rescue,
-    # since pytorch is the sole pipeline that carries no derivable owner. A rocm
-    # leaf without a derivable owner whose run id is not the owner is dropped.
+    # The (run id, repository) pair moves together: a newer owner replaces
+    # both, and a late event from the superseded run changes neither. Track
+    # ROCm/TheRock as well so the two owners come from different repositories.
+    monkeypatch.setattr(
+        tusj, "_TRACKED_REPOSITORIES", frozenset({"rocm/rockrel", "rocm/therock"})
+    )
+    for event in (
+        _owner_event(100, repository="ROCm/TheRock"),
+        _owner_event(200),
+        _owner_event(100, attempt=2, repository="ROCm/TheRock"),
+    ):
+        tusj.update_status_json(event, repo_dir=tmp_path, commit_and_push=False)
+    doc = _load(_nightly_status_path(tmp_path))
+    assert doc.trigger_workflow_run_id == 200
+    assert doc.trigger_repository == "ROCm/rockrel"
+
+
+@pytest.mark.parametrize("event_type", ["leaf", "owner"])
+def test_upgrading_older_document_adds_trigger_repository(
+    tmp_path: Path, event_type: str
+) -> None:
+    # A schema 2.2 document has no trigger_repository. Whichever event upgrades
+    # it to 2.3 also records the repository, so every 2.3 document carries it.
+    _establish_owner(tmp_path)
+    path = _nightly_status_path(tmp_path)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["schema_version"] = "2.2"
+    del data["trigger_repository"]
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+    run = _leaf_run() if event_type == "leaf" else _orchestrator_run()
+    tusj.update_status_json(_event(run), repo_dir=tmp_path, commit_and_push=False)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["schema_version"] == "2.3"
+    assert data["trigger_workflow_run_id"] == 27797822902
+    assert data["trigger_repository"] == "ROCm/rockrel"
+
+
+def test_rejected_event_does_not_upgrade_older_document(tmp_path: Path) -> None:
+    # A leaf from another release is dropped by the owner gate, so it neither
+    # writes the document nor fills in its repository.
+    _establish_owner(tmp_path)
+    path = _nightly_status_path(tmp_path)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["schema_version"] = "2.2"
+    del data["trigger_repository"]
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+    leaf = _leaf_run()
+    leaf.trigger_workflow_run_id = 123456
+    tusj.update_status_json(_event(leaf), repo_dir=tmp_path, commit_and_push=False)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["schema_version"] == "2.2"
+    assert "trigger_repository" not in data
+
+
+@pytest.mark.parametrize(
+    ("path", "pipeline_type"),
+    [
+        (".github/workflows/test_artifacts.yml", "rocm"),
+        (".github/workflows/test_pytorch_wheels_full.yml", "pytorch"),
+    ],
+)
+def test_ownerless_leaf_is_rejected_even_on_version_match(
+    tmp_path: Path, path: str, pipeline_type: str
+) -> None:
+    # A leaf with no derived owner whose run id is not the owner is dropped, for
+    # every pipeline, even when its release version matches the document's.
     _establish_owner(tmp_path, 29079513704)
 
     ownerless_test = _run(
-        path=".github/workflows/test_artifacts.yml",
+        path=path,
         platform="linux",
-        pipeline_type="rocm",
+        pipeline_type=pipeline_type,
         pipeline_phase="test",
         architectures=["gfx942"],
     )
@@ -615,68 +801,8 @@ def test_ownerless_non_pytorch_leaf_is_rejected(
     )
     doc = _load(_nightly_status_path(tmp_path))
     assert doc.summary.linux.rocm.test.success == 0
-    # The rejected leaf must not disturb the document's recorded owner.
-    assert doc.trigger_workflow_run_id == 29079513704
-
-
-def test_ownerless_pytorch_leaf_lands_on_version_match(
-    tmp_path: Path,
-) -> None:
-    # test_pytorch_wheels_full.yml carries only the rocm version (inside the torch
-    # version), no run id or artifact URL to derive a parent from, so
-    # trigger_workflow_run_id is None. asan does not run pytorch, so a pytorch leaf
-    # whose release version matches the document is a legit normal/prerelease run
-    # and is admitted via the version-match rescue.
-    _establish_owner(tmp_path, 29079513704)
-
-    pytorch_test = _run(
-        path=".github/workflows/test_pytorch_wheels_full.yml",
-        platform="linux",
-        pipeline_type="pytorch",
-        pipeline_phase="test",
-        architectures=["gfx942"],
-    )
-    pytorch_test.workflow_run_id = 99999999999
-    tusj.update_status_json(
-        _event(pytorch_test), repo_dir=tmp_path, commit_and_push=False
-    )
-    doc = _load(_nightly_status_path(tmp_path))
-    assert doc.summary.linux.pytorch.test.success == 1
-    # The admitted leaf must not take over the document's recorded owner.
-    assert doc.trigger_workflow_run_id == 29079513704
-
-
-def test_leaf_without_owner_and_mismatched_release_version_is_skipped(
-    tmp_path: Path,
-) -> None:
-    # A pytorch leaf is eligible for the version-match rescue, but here its
-    # release_version does not match the document's: even though it routes to the
-    # same dated file (the nightly path suffix is just the embedded date), it must
-    # still be rejected since it isn't provably this release.
-    orch = _orchestrator_run()
-    orch.workflow_run_id = 29079513704
-    orch.conclusion = None
-    orch.status = "in_progress"
-    tusj.update_status_json(
-        _event(orch, event_type="workflow_run_in_progress"),
-        repo_dir=tmp_path,
-        commit_and_push=False,
-    )
-
-    mismatched_test = _run(
-        path=".github/workflows/test_pytorch_wheels_full.yml",
-        platform="linux",
-        pipeline_type="pytorch",
-        pipeline_phase="test",
-        architectures=["gfx942"],
-    )
-    mismatched_test.workflow_run_id = 99999999999
-    mismatched_test.classification.release_version = "7.15.0a20260619"
-    out = tusj.update_status_json(
-        _event(mismatched_test), repo_dir=tmp_path, commit_and_push=False
-    )
-    doc = _load(out)
     assert doc.summary.linux.pytorch.test.success == 0
+    # The rejected leaf must not disturb the document's recorded owner.
     assert doc.trigger_workflow_run_id == 29079513704
 
 
@@ -774,6 +900,16 @@ def _release_linux_completion(
 ) -> WorkflowRunRecord:
     run = _orchestrator_run(".github/workflows/multi_arch_release_linux.yml")
     run.captured_outputs = captured_outputs
+    return run
+
+
+def _asan_release_linux_completion(run_id: int = 600) -> WorkflowRunRecord:
+    """multi_arch_release_asan.yml's `linux_release` job: the Linux per-platform
+    release orchestrator, run with the ASAN build variant. ASAN is Linux-only."""
+    run = _release_linux_completion(_release_captured_outputs())
+    run.workflow_run_id = run_id
+    run.trigger_workflow_run_id = run_id
+    run.classification.build_variant = "asan-debug"
     return run
 
 
@@ -1246,9 +1382,8 @@ def test_finalized_build_reopens_to_in_progress_on_rerun(tmp_path: Path) -> None
     assert finalized.summary.linux.rocm.build_artifacts is not None
     assert finalized.summary.linux.publish is not None
 
-    # The rerun's whole build is still running, so it has no build_artifacts yet
-    # and the previous attempt's ones must not linger.
-    rerun = _linux_build(27797822902, attempt=2, conclusion="")
+    # conclusion is irrelevant here: the rocm/build cap forces in_progress.
+    rerun = _linux_build(27797822902, attempt=2, parent_run_id=27797822902)
     tusj.update_status_json(_event(rerun), repo_dir=tmp_path, commit_and_push=False)
 
     reopened = _load(_nightly_status_path(tmp_path))
@@ -1308,6 +1443,7 @@ def test_wrong_repository_is_skipped(tmp_path: Path) -> None:
 
 
 def test_repository_match_is_case_insensitive(tmp_path: Path) -> None:
+    _establish_owner(tmp_path)
     out = tusj.update_status_json(
         _event(_leaf_run(), repository="ROCm/RockRel"),
         repo_dir=tmp_path,
@@ -1344,6 +1480,14 @@ def test_release_version_suffix_extracts_release_suffixes(
     release_version: str, expected: str
 ) -> None:
     assert tusj._release_version_suffix(release_version) == expected
+
+
+@pytest.mark.parametrize("release_type", ["nightly", "nightly-bkc", "prerelease"])
+def test_status_json_path_rejects_empty_version(
+    tmp_path: Path, release_type: str
+) -> None:
+    with pytest.raises(ValueError, match="without a release_version"):
+        tusj._status_json_path(tmp_path, release_type, "", "release")
 
 
 def test_unclassified_leaf_is_skipped(tmp_path: Path) -> None:
@@ -1401,6 +1545,101 @@ def test_finalized_release_points_latest_good_at_status(tmp_path: Path) -> None:
     )
     assert resolved.summary.overall_status is Status.success
     assert resolved.build_date == _NIGHTLY_DATE
+
+
+@pytest.mark.usefixtures("asan_enabled")
+def test_finalized_asan_release_updates_only_asan_pointers(
+    tmp_path: Path,
+) -> None:
+    setup = _setup_run(600, build_variant="asan-debug")
+    setup.inputs = {"build_pytorch": False, "build_jax": False}
+    tusj.update_status_json(
+        _event(setup),
+        repo_dir=tmp_path,
+        commit_and_push=False,
+    )
+    leaf = _leaf_run()
+    leaf.trigger_workflow_run_id = 600
+    leaf.classification.build_variant = "asan-debug"
+    tusj.update_status_json(_event(leaf), repo_dir=tmp_path, commit_and_push=False)
+    tusj.update_status_json(
+        _event(_asan_release_linux_completion()),
+        repo_dir=tmp_path,
+        commit_and_push=False,
+    )
+
+    orchestrator = _orchestrator_run(".github/workflows/multi_arch_release_asan.yml")
+    orchestrator.workflow_run_id = 600
+    orchestrator.classification.build_variant = "asan-debug"
+    tusj.update_status_json(
+        _event(orchestrator), repo_dir=tmp_path, commit_and_push=False
+    )
+
+    nightly_root = tmp_path / "nightly"
+    latest = nightly_root / "latest_asan-debug.json"
+    latest_good = nightly_root / "latest_good_asan-debug.json"
+    assert latest.readlink() == Path(f"{_NIGHTLY_DATE}/status_asan-debug.json")
+    assert latest_good.readlink() == Path(f"{_NIGHTLY_DATE}/status_asan-debug.json")
+    assert not (nightly_root / "latest.json").exists()
+    assert not (nightly_root / "latest_good.json").exists()
+
+
+@pytest.mark.usefixtures("asan_enabled")
+def test_reopened_asan_build_never_falls_back_to_a_release_document(
+    tmp_path: Path,
+) -> None:
+    # The latest-good recompute stays inside one variant. A green release build
+    # in the same dated directory is no substitute for the reopened ASAN one, so
+    # the ASAN pointer is dropped rather than repointed at `status.json`.
+    setup = _setup_run(600, build_variant="asan-debug")
+    setup.inputs = {"build_pytorch": False, "build_jax": False}
+    tusj.update_status_json(_event(setup), repo_dir=tmp_path, commit_and_push=False)
+    asan_leaf = _leaf_run()
+    asan_leaf.trigger_workflow_run_id = 600
+    asan_leaf.classification.build_variant = "asan-debug"
+    tusj.update_status_json(_event(asan_leaf), repo_dir=tmp_path, commit_and_push=False)
+    tusj.update_status_json(
+        _event(_asan_release_linux_completion()),
+        repo_dir=tmp_path,
+        commit_and_push=False,
+    )
+    asan_orchestrator = _orchestrator_run(
+        ".github/workflows/multi_arch_release_asan.yml"
+    )
+    asan_orchestrator.workflow_run_id = 600
+    asan_orchestrator.classification.build_variant = "asan-debug"
+    tusj.update_status_json(
+        _event(asan_orchestrator), repo_dir=tmp_path, commit_and_push=False
+    )
+
+    # A green release build lands in that same dated directory.
+    tusj.update_status_json(
+        _event(_leaf_run()), repo_dir=tmp_path, commit_and_push=False
+    )
+    tusj.update_status_json(
+        _event(_orchestrator_run()), repo_dir=tmp_path, commit_and_push=False
+    )
+    tusj.update_status_json(
+        _event(_release_linux_completion(_release_captured_outputs())),
+        repo_dir=tmp_path,
+        commit_and_push=False,
+    )
+
+    nightly_root = tmp_path / "nightly"
+    asan_good = nightly_root / "latest_good_asan-debug.json"
+    release_good = nightly_root / "latest_good.json"
+    assert asan_good.readlink() == Path(f"{_NIGHTLY_DATE}/status_asan-debug.json")
+    assert release_good.readlink() == Path(f"{_NIGHTLY_DATE}/status.json")
+
+    # A new owner reopens the ASAN build, leaving no green ASAN build anywhere.
+    reopen = _setup_run(700, build_variant="asan-debug")
+    reopen.inputs = {"build_pytorch": False, "build_jax": False}
+    tusj.update_status_json(_event(reopen), repo_dir=tmp_path, commit_and_push=False)
+
+    assert not asan_good.is_symlink()
+    assert not asan_good.exists()
+    # The release variant's pointer is none of that update's business.
+    assert release_good.readlink() == Path(f"{_NIGHTLY_DATE}/status.json")
 
 
 def test_reopen_drops_latest_good_when_no_green_build_remains(
@@ -1472,14 +1711,16 @@ def test_nightly_reopen_repoints_latest_good_to_previous_green(
     assert latest_good.readlink() == Path(older_date) / "status.json"
 
 
-def _prerelease_leaf_run_version(version: str) -> WorkflowRunRecord:
+def _prerelease_leaf_run_version(version: str, owner_run_id: int) -> WorkflowRunRecord:
     run = _prerelease_leaf_run()
+    run.trigger_workflow_run_id = owner_run_id
     run.rocm_version = version
     run.classification.release_version = version
     return run
 
 
 def test_prerelease_routes_to_nested_version_tree(tmp_path: Path) -> None:
+    _establish_owner(tmp_path, release_type="prerelease", version=_PRERELEASE_VERSION)
     out = tusj.update_status_json(
         _event(_prerelease_leaf_run()), repo_dir=tmp_path, commit_and_push=False
     )
@@ -1504,16 +1745,45 @@ def test_prerelease_creates_latest_symlink(tmp_path: Path) -> None:
     assert not (tmp_path / "prerelease" / "latest_good.json").exists()
 
 
+@pytest.mark.usefixtures("asan_enabled")
+def test_prerelease_asan_creates_variant_specific_latest_symlinks(
+    tmp_path: Path,
+) -> None:
+    setup = _setup_run(
+        600,
+        build_variant="asan-debug",
+        release_type="prerelease",
+        version=_PRERELEASE_VERSION,
+    )
+    setup.head_branch = _PRERELEASE_BRANCH
+    out = tusj.update_status_json(
+        _event(setup), repo_dir=tmp_path, commit_and_push=False
+    )
+
+    assert out == (
+        tmp_path / "prerelease" / "7.14" / "7.14.0rc1" / "status_asan-debug.json"
+    )
+    assert not (out.parent / "status.json").exists()
+    prerelease_root = tmp_path / "prerelease"
+    assert (prerelease_root / "latest_asan-debug.json").readlink() == Path(
+        "7.14/7.14.0rc1/status_asan-debug.json"
+    )
+    assert (prerelease_root / "7.14" / "latest_asan-debug.json").readlink() == Path(
+        "7.14.0rc1/status_asan-debug.json"
+    )
+    assert not (prerelease_root / "latest.json").exists()
+
+
 def test_prerelease_latest_advances_to_newer_candidate(tmp_path: Path) -> None:
-    _establish_owner(tmp_path, release_type="prerelease", version="7.14.0rc1")
+    _establish_owner(tmp_path, 100, release_type="prerelease", version="7.14.0rc1")
     tusj.update_status_json(
-        _event(_prerelease_leaf_run_version("7.14.0rc1")),
+        _event(_prerelease_leaf_run_version("7.14.0rc1", 100)),
         repo_dir=tmp_path,
         commit_and_push=False,
     )
-    _establish_owner(tmp_path, release_type="prerelease", version="7.14.0rc2")
+    _establish_owner(tmp_path, 200, release_type="prerelease", version="7.14.0rc2")
     tusj.update_status_json(
-        _event(_prerelease_leaf_run_version("7.14.0rc2")),
+        _event(_prerelease_leaf_run_version("7.14.0rc2", 200)),
         repo_dir=tmp_path,
         commit_and_push=False,
     )
@@ -1525,15 +1795,15 @@ def test_prerelease_latest_does_not_regress_to_older_candidate(
     tmp_path: Path,
 ) -> None:
     # rc10 is numerically newer than rc2 even though it sorts lower lexically.
-    _establish_owner(tmp_path, release_type="prerelease", version="7.14.0rc10")
+    _establish_owner(tmp_path, 100, release_type="prerelease", version="7.14.0rc10")
     tusj.update_status_json(
-        _event(_prerelease_leaf_run_version("7.14.0rc10")),
+        _event(_prerelease_leaf_run_version("7.14.0rc10", 100)),
         repo_dir=tmp_path,
         commit_and_push=False,
     )
-    _establish_owner(tmp_path, release_type="prerelease", version="7.14.0rc2")
+    _establish_owner(tmp_path, 200, release_type="prerelease", version="7.14.0rc2")
     tusj.update_status_json(
-        _event(_prerelease_leaf_run_version("7.14.0rc2")),
+        _event(_prerelease_leaf_run_version("7.14.0rc2", 200)),
         repo_dir=tmp_path,
         commit_and_push=False,
     )
@@ -1544,15 +1814,15 @@ def test_prerelease_latest_does_not_regress_to_older_candidate(
 def test_prerelease_line_latest_advances_across_patches(tmp_path: Path) -> None:
     # Patch releases of one line share a major.minor directory; its latest.json
     # advances from the .0 candidate to the .1 candidate.
-    _establish_owner(tmp_path, release_type="prerelease", version="7.14.0rc2")
+    _establish_owner(tmp_path, 100, release_type="prerelease", version="7.14.0rc2")
     tusj.update_status_json(
-        _event(_prerelease_leaf_run_version("7.14.0rc2")),
+        _event(_prerelease_leaf_run_version("7.14.0rc2", 100)),
         repo_dir=tmp_path,
         commit_and_push=False,
     )
-    _establish_owner(tmp_path, release_type="prerelease", version="7.14.1rc1")
+    _establish_owner(tmp_path, 200, release_type="prerelease", version="7.14.1rc1")
     tusj.update_status_json(
-        _event(_prerelease_leaf_run_version("7.14.1rc1")),
+        _event(_prerelease_leaf_run_version("7.14.1rc1", 200)),
         repo_dir=tmp_path,
         commit_and_push=False,
     )
@@ -1566,15 +1836,15 @@ def test_prerelease_line_latest_advances_across_patches(tmp_path: Path) -> None:
 def test_prerelease_line_latest_isolated_per_line(tmp_path: Path) -> None:
     # Two release lines coexist. Each major.minor pointer tracks its own line;
     # the top-level pointer tracks the highest version overall.
-    _establish_owner(tmp_path, release_type="prerelease", version="10.0.0rc1")
+    _establish_owner(tmp_path, 100, release_type="prerelease", version="10.0.0rc1")
     tusj.update_status_json(
-        _event(_prerelease_leaf_run_version("10.0.0rc1")),
+        _event(_prerelease_leaf_run_version("10.0.0rc1", 100)),
         repo_dir=tmp_path,
         commit_and_push=False,
     )
-    _establish_owner(tmp_path, release_type="prerelease", version="7.14.0rc1")
+    _establish_owner(tmp_path, 200, release_type="prerelease", version="7.14.0rc1")
     tusj.update_status_json(
-        _event(_prerelease_leaf_run_version("7.14.0rc1")),
+        _event(_prerelease_leaf_run_version("7.14.0rc1", 200)),
         repo_dir=tmp_path,
         commit_and_push=False,
     )
@@ -1598,8 +1868,11 @@ _BKC_DATE = "20260831"
 _BKC_VERSION = f"{_BKC_NIGHTLY_VERSION}+bkc.{_BKC_DATE}"
 
 
-def _bkc_leaf_run(version: str = _BKC_VERSION) -> WorkflowRunRecord:
+def _bkc_leaf_run(
+    version: str = _BKC_VERSION, owner_run_id: int = 27797822902
+) -> WorkflowRunRecord:
     run = _leaf_run()
+    run.trigger_workflow_run_id = owner_run_id
     run.release_type = "nightly-bkc"
     run.head_branch = _BKC_BRANCH
     run.rocm_version = version
@@ -1607,8 +1880,12 @@ def _bkc_leaf_run(version: str = _BKC_VERSION) -> WorkflowRunRecord:
     return run
 
 
-def _bkc_orchestrator_run(version: str = _BKC_VERSION) -> WorkflowRunRecord:
+def _bkc_orchestrator_run(
+    version: str = _BKC_VERSION, run_id: int = 27797822902
+) -> WorkflowRunRecord:
     run = _orchestrator_run()
+    run.workflow_run_id = run_id
+    run.trigger_workflow_run_id = run_id
     run.release_type = "nightly-bkc"
     run.head_branch = _BKC_BRANCH
     run.rocm_version = version
@@ -1620,6 +1897,11 @@ def _bkc_status_path(repo_dir: Path) -> Path:
     return repo_dir / "nightly-bkc" / _BKC_NIGHTLY_VERSION / _BKC_DATE / "status.json"
 
 
+# The bkc helpers below emit one release run per (nightly_version, bkc_date)
+# build. Each needs its own owner run id, since leaves route through it; every
+# build these tests emit has a distinct bkc date, so the date doubles as the id.
+
+
 def _run_bkc_leaf(repo_dir: Path, nightly_version: str, bkc_date: str) -> None:
     """Establish ownership then emit a leaf for one bkc (nightly_version, bkc_date)
     build, writing its status.json and refreshing every latest.json pointer.
@@ -1627,12 +1909,15 @@ def _run_bkc_leaf(repo_dir: Path, nightly_version: str, bkc_date: str) -> None:
     version = f"{nightly_version}+bkc.{bkc_date}"
     _establish_owner(
         repo_dir,
+        int(bkc_date),
         release_type="nightly-bkc",
         version=version,
         head_branch=_BKC_BRANCH,
     )
     tusj.update_status_json(
-        _event(_bkc_leaf_run(version)), repo_dir=repo_dir, commit_and_push=False
+        _event(_bkc_leaf_run(version, int(bkc_date))),
+        repo_dir=repo_dir,
+        commit_and_push=False,
     )
 
 
@@ -1641,10 +1926,14 @@ def _run_bkc_build_good(repo_dir: Path, nightly_version: str, bkc_date: str) -> 
     top-level `latest_good.json` gate fires."""
     version = f"{nightly_version}+bkc.{bkc_date}"
     tusj.update_status_json(
-        _event(_bkc_leaf_run(version)), repo_dir=repo_dir, commit_and_push=False
+        _event(_bkc_leaf_run(version, int(bkc_date))),
+        repo_dir=repo_dir,
+        commit_and_push=False,
     )
     tusj.update_status_json(
-        _event(_bkc_orchestrator_run(version)), repo_dir=repo_dir, commit_and_push=False
+        _event(_bkc_orchestrator_run(version, int(bkc_date))),
+        repo_dir=repo_dir,
+        commit_and_push=False,
     )
 
 
@@ -1658,11 +1947,12 @@ def _run_bkc_build_good(repo_dir: Path, nightly_version: str, bkc_date: str) -> 
 )
 def test_bkc_routes_to_nightly_version_date_tree(tmp_path: Path, version: str) -> None:
     # All three producer separators normalize to the same (nightly_version, bkc_date) dir.
+    _establish_owner(tmp_path, release_type="nightly-bkc", version=_BKC_VERSION)
     out = tusj.update_status_json(
         _event(_bkc_leaf_run(version)), repo_dir=tmp_path, commit_and_push=False
     )
     assert out == _bkc_status_path(tmp_path)
-    assert not (tmp_path / "release-nightly").exists()
+    assert not (tmp_path / "nightly").exists()
 
 
 def test_bkc_leaf_creates_latest_symlink_but_not_latest_good(
@@ -1706,23 +1996,93 @@ def test_bkc_finalized_points_latest_good_at_status(tmp_path: Path) -> None:
     assert resolved.summary.overall_status is Status.success
 
 
-def test_bkc_build_date_is_the_bkc_date_not_each_run_start(tmp_path: Path) -> None:
-    # Both bkc dates are fixed by the version, so build_date stays on the
-    # <bkc-date> the document is filed under instead of following whichever run
-    # last reported -- a child dispatched after midnight would otherwise move it,
-    # and consumers deduplicate on (rocm_version, build_date).
-    _run_bkc_build_good(tmp_path, _BKC_NIGHTLY_VERSION, _BKC_DATE)
-    assert _load(_bkc_status_path(tmp_path)).build_date == _BKC_DATE
+@pytest.mark.usefixtures("asan_enabled")
+def test_bkc_asan_updates_variant_specific_pointers(
+    tmp_path: Path,
+) -> None:
+    setup = _setup_run(
+        600,
+        build_variant="asan-debug",
+        release_type="nightly-bkc",
+        version=_BKC_VERSION,
+    )
+    setup.head_branch = _BKC_BRANCH
+    setup.inputs = {"build_pytorch": False, "build_jax": False}
+    tusj.update_status_json(_event(setup), repo_dir=tmp_path, commit_and_push=False)
 
-    later = _bkc_orchestrator_run()
-    later.run_attempt = 2
-    later.created_at = datetime(2026, 6, 20, 0, 12, tzinfo=timezone.utc)
+    leaf = _bkc_leaf_run()
+    leaf.trigger_workflow_run_id = 600
+    leaf.classification.build_variant = "asan-debug"
+    tusj.update_status_json(_event(leaf), repo_dir=tmp_path, commit_and_push=False)
+
+    release = _asan_release_linux_completion()
+    release.release_type = "nightly-bkc"
+    release.head_branch = _BKC_BRANCH
+    release.rocm_version = _BKC_VERSION
+    release.classification.release_version = _BKC_VERSION
+    tusj.update_status_json(_event(release), repo_dir=tmp_path, commit_and_push=False)
+
+    orchestrator = _orchestrator_run(".github/workflows/multi_arch_release_asan.yml")
+    orchestrator.workflow_run_id = 600
+    orchestrator.release_type = "nightly-bkc"
+    orchestrator.head_branch = _BKC_BRANCH
+    orchestrator.rocm_version = _BKC_VERSION
+    orchestrator.classification.release_version = _BKC_VERSION
+    orchestrator.classification.build_variant = "asan-debug"
+    out = tusj.update_status_json(
+        _event(orchestrator), repo_dir=tmp_path, commit_and_push=False
+    )
+
+    assert out == (
+        tmp_path
+        / "nightly-bkc"
+        / _BKC_NIGHTLY_VERSION
+        / _BKC_DATE
+        / "status_asan-debug.json"
+    )
+    assert not (out.parent / "status.json").exists()
+    bkc_root = tmp_path / "nightly-bkc"
+    version_root = bkc_root / _BKC_NIGHTLY_VERSION
+    target = Path(_BKC_DATE) / "status_asan-debug.json"
+    assert (version_root / "latest_asan-debug.json").readlink() == target
+    assert (version_root / "latest_good_asan-debug.json").readlink() == target
+    top_target = Path(_BKC_NIGHTLY_VERSION) / target
+    assert (bkc_root / "latest_asan-debug.json").readlink() == top_target
+    assert (bkc_root / "latest_good_asan-debug.json").readlink() == top_target
+    assert not (bkc_root / "latest.json").exists()
+
+
+def test_bkc_build_date_is_the_owner_start_not_each_run_start(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # build_date is the date the owning orchestrator was created, so a child
+    # dispatched after midnight does not move it; consumers deduplicate on
+    # (rocm_version, build_date).
+    bkc_day = datetime.strptime(_BKC_DATE, "%Y%m%d").replace(tzinfo=timezone.utc)
+    # The fixtures' clock predates the bkc date; move it past both runs.
+    monkeypatch.setattr(tusj, "_utc_now", lambda: bkc_day + timedelta(days=2))
+    owner = _bkc_orchestrator_run()
+    owner.status = "in_progress"
+    owner.conclusion = None
+    owner.created_at = bkc_day + timedelta(hours=22)
     tusj.update_status_json(
-        _event(later, event_type="workflow_run_in_progress"),
+        _event(owner, event_type="workflow_run_in_progress"),
         repo_dir=tmp_path,
         commit_and_push=False,
     )
     assert _load(_bkc_status_path(tmp_path)).build_date == _BKC_DATE
+
+    later = _bkc_leaf_run()
+    later.created_at = bkc_day + timedelta(days=1, minutes=12)  # after midnight
+    later.run_started_at = later.created_at
+    later.updated_at = later.created_at
+    out = tusj.update_status_json(
+        _event(later), repo_dir=tmp_path, commit_and_push=False
+    )
+    assert out == _bkc_status_path(tmp_path)
+    doc = _load(out)
+    assert "linux" in doc.pipelines.rocm.build  # the leaf landed...
+    assert doc.build_date == _BKC_DATE  # ...without moving build_date
 
 
 def test_bkc_reopen_drops_good_pointers_when_no_green_remains(
@@ -1968,6 +2328,7 @@ def test_prerelease_off_main_branch_raises(tmp_path: Path) -> None:
 
 
 def test_prerelease_from_release_therock_branch_routes(tmp_path: Path) -> None:
+    _establish_owner(tmp_path, release_type="prerelease", version=_PRERELEASE_VERSION)
     run = _prerelease_leaf_run()
     run.head_branch = "release/therock-7.14"
     out = tusj.update_status_json(_event(run), repo_dir=tmp_path, commit_and_push=False)
@@ -2122,6 +2483,7 @@ def test_dry_run_performs_no_git_operations(
     monkeypatch.setattr(tusj, "_git", _boom)
     monkeypatch.setattr(tusj, "_commit_and_push", _boom)
 
+    _establish_owner(tmp_path)
     out = tusj.update_status_json(
         _event(_leaf_run()), repo_dir=tmp_path, commit_and_push=False
     )
@@ -2279,6 +2641,7 @@ def test_update_status_json_retries_until_deadline_then_raises(
         tusj, "_commit_and_push", lambda *a, **k: tusj._PushOutcome.RETRY
     )
 
+    _establish_owner(tmp_path)
     with pytest.raises(RuntimeError, match="deadline exceeded"):
         tusj.update_status_json(
             _event(_leaf_run()), repo_dir=tmp_path, commit_and_push=True
@@ -2299,10 +2662,63 @@ def test_update_status_json_succeeds_after_transient_retries(
     )
     monkeypatch.setattr(tusj, "_commit_and_push", lambda *a, **k: next(outcomes))
 
+    _establish_owner(tmp_path)
     out = tusj.update_status_json(
         _event(_leaf_run()), repo_dir=tmp_path, commit_and_push=True
     )
     assert out == _nightly_status_path(tmp_path)
+
+
+@pytest.mark.parametrize(
+    "leaf",
+    [_leaf_run, lambda: _version_less_test_run("nightly", "main")],
+    ids=["versioned", "version_less"],
+)
+def test_leaf_finds_owner_document_pushed_after_checkout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, leaf
+) -> None:
+    # The owner's document lands upstream after this receiver checked out the
+    # repo. The leaf lookup must run on the synced tree, not on the stale
+    # checkout, or the event is dropped for good.
+    monkeypatch.setattr(tusj, "INITIAL_JITTER_SEC", 0.0)
+    monkeypatch.setattr(tusj, "_clear_stale_git_locks", lambda repo_dir: None)
+
+    def _sync(repo_dir: Path) -> bool:
+        _establish_owner(repo_dir)
+        return True
+
+    monkeypatch.setattr(tusj, "_sync_to_upstream", _sync)
+    monkeypatch.setattr(
+        tusj, "_commit_and_push", lambda *a, **k: tusj._PushOutcome.DONE
+    )
+
+    # The stale checkout has no document; only the sync brings it in.
+    assert not _nightly_status_path(tmp_path).exists()
+    out = tusj.update_status_json(
+        _event(leaf()), repo_dir=tmp_path, commit_and_push=True
+    )
+    assert out == _nightly_status_path(tmp_path)
+
+
+def test_leaf_without_document_after_sync_is_skipped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Still no owner document on the synced tree: skip without committing.
+    monkeypatch.setattr(tusj, "INITIAL_JITTER_SEC", 0.0)
+    monkeypatch.setattr(tusj, "_clear_stale_git_locks", lambda repo_dir: None)
+    monkeypatch.setattr(tusj, "_sync_to_upstream", lambda repo_dir: True)
+
+    def _no_commit(*a, **k):
+        raise AssertionError("must not commit when no document exists")
+
+    monkeypatch.setattr(tusj, "_commit_and_push", _no_commit)
+
+    out = tusj.update_status_json(
+        _event(_version_less_test_run("nightly", "main")),
+        repo_dir=tmp_path,
+        commit_and_push=True,
+    )
+    assert out is None
 
 
 # --- stale .git lock recovery -----------------------------------------------
@@ -2368,7 +2784,7 @@ def test_clear_stale_git_locks_noop_without_git_dir(tmp_path: Path) -> None:
 # Deriving the effective owner run id itself is classify()'s job now (see
 # DeriveEffectiveOwnerRunIdTest in therock_classify_test.py); by the time a
 # WorkflowRunRecord reaches update_status_json, trigger_workflow_run_id is
-# already the resolved owner, so these fixtures set it directly.
+# already the resolved owner, so this test data sets it directly.
 
 
 def _linux_build(
@@ -2630,13 +3046,11 @@ def test_newer_parent_leaf_never_takes_over_owner(
     assert "windows" not in doc.pipelines.rocm.build
 
 
-# --- issue #65: asan runs must never own or pollute the release document ------
+# --- issues #65/#108: release and ASAN documents stay isolated ---------------
 #
 # An asan release is a second, later run (higher run id) that shares the release
-# version and nightly date. Without the strict gate + setup anchor its leaves
-# would land on -- or take over -- the normal release document. Three guarantees:
-# a normal setup run anchors ownership; an asan setup run never owns; and an asan
-# leaf whose parent is the asan run is dropped from the normally-owned document.
+# version and nightly date. Each setup anchors its own document, and each leaf is
+# routed by build_variant and admitted only to the matching owner.
 
 
 def test_setup_release_run_anchors_owner_and_admits_leaf(tmp_path: Path) -> None:
@@ -2659,24 +3073,152 @@ def test_setup_release_run_anchors_owner_and_admits_leaf(tmp_path: Path) -> None
     assert doc.summary.linux.rocm.build.status is Status.in_progress
 
 
-@pytest.mark.parametrize("build_variant", ["asan", "host-asan", "tsan", ""])
-def test_setup_non_release_run_does_not_own_release_document(
+def _assert_no_nightly_documents(repo_dir: Path) -> None:
+    nightly_date_dir = repo_dir / "nightly" / _NIGHTLY_DATE
+    assert not nightly_date_dir.exists() or not any(nightly_date_dir.iterdir())
+
+
+# Setup has no untracked fallback: an empty variant means no `quartz_tracking_id`.
+@pytest.mark.parametrize(
+    "build_variant", ["asan", "host-asan", "host-asan-debug", "tsan", ""]
+)
+def test_setup_unsupported_variant_does_not_create_document(
     tmp_path: Path, build_variant: str
 ) -> None:
-    # Only a normal `release` setup run may anchor ownership of the normal
-    # release document. Sanitizer variants (asan, host-asan, tsan) get their own
-    # status.json file later, and an unset variant is not provably the normal
-    # release; all are skipped and no document is written. Gating positively on
-    # "release" is what catches host-asan/tsan, which a `== "asan"` check missed.
     out = tusj.update_status_json(
         _event(_setup_run(600, build_variant=build_variant)),
         repo_dir=tmp_path,
         commit_and_push=False,
     )
     assert out is None
+    _assert_no_nightly_documents(tmp_path)
+
+
+def test_leaf_with_unsupported_variant_is_rejected(tmp_path: Path) -> None:
+    _establish_owner(tmp_path, 500)
+    leaf = _leaf_run()
+    leaf.trigger_workflow_run_id = 500
+    leaf.classification.build_variant = "tsan"
+    out = tusj.update_status_json(
+        _event(leaf), repo_dir=tmp_path, commit_and_push=False
+    )
+    assert out is None
+    assert not (tmp_path / "nightly" / _NIGHTLY_DATE / "status_tsan.json").exists()
+    assert "linux" not in _load(_nightly_status_path(tmp_path)).pipelines.rocm.build
+
+
+@pytest.mark.usefixtures("asan_enabled")
+def test_setup_asan_run_anchors_its_own_document(tmp_path: Path) -> None:
+    out = tusj.update_status_json(
+        _event(_setup_run(600, build_variant="asan-debug")),
+        repo_dir=tmp_path,
+        commit_and_push=False,
+    )
+    assert out == _nightly_asan_status_path(tmp_path)
     assert not _nightly_status_path(tmp_path).exists()
+    doc = _load(out)
+    assert doc.trigger_workflow_run_id == 600
+    assert doc.build_variant == "asan-debug"
 
 
+@pytest.mark.usefixtures("asan_enabled")
+def test_asan_orchestrator_finalizes_asan_debug_document(tmp_path: Path) -> None:
+    setup = _setup_run(600, build_variant="asan-debug")
+    tusj.update_status_json(_event(setup), repo_dir=tmp_path, commit_and_push=False)
+
+    orchestrator = _orchestrator_run(".github/workflows/multi_arch_release_asan.yml")
+    orchestrator.workflow_run_id = 600
+    orchestrator.classification.build_variant = "asan-debug"
+    out = tusj.update_status_json(
+        _event(orchestrator), repo_dir=tmp_path, commit_and_push=False
+    )
+    assert out == _nightly_asan_status_path(tmp_path)
+    assert not _nightly_status_path(tmp_path).exists()
+    doc = _load(out)
+    assert doc.completed_at == "2026-06-19T15:18:00Z"
+    assert doc.build_variant == "asan-debug"
+
+
+def _scheduled_asan_release(event: str, run_id: int = 600) -> WorkflowRunRecord:
+    """TheRock's `multi_arch_release_asan.yml` from rockrel's schedule, as it
+    reports itself.
+
+    Same shape as `multi_arch_release.yml`: rockrel's schedule passes
+    `release_type: nightly`, so it is declared in `toJSON(inputs)`, and no
+    `build_variant` input exists. On completion the version arrives through
+    `toJSON(needs)`, from setup's `rocm_package_version` output, and carries the
+    ASAN marker.
+    """
+    raw: dict[str, object] = {
+        "id": run_id,
+        "run_attempt": 1,
+        "event": "schedule",
+        "path": ".github/workflows/multi_arch_release_asan.yml",
+        "status": "completed" if event == "workflow_run_completed" else "in_progress",
+        "conclusion": "success" if event == "workflow_run_completed" else None,
+        "head_branch": "main",
+        "created_at": "2026-06-19T15:08:00Z",
+        "run_started_at": "2026-06-19T15:08:00Z",
+        "updated_at": "2026-06-19T15:18:00Z",
+        "inputs": {"release_type": "nightly"},
+    }
+    if event == "workflow_run_completed":
+        raw["captured_outputs"] = {
+            "setup": {
+                "result": "success",
+                "outputs": {"rocm_package_version": f"{_RELEASE_VERSION}+asan"},
+            }
+        }
+    run = WorkflowRunRecord.from_dict(raw)
+    classify(run, "ROCm/rockrel")
+    return run
+
+
+def test_scheduled_asan_release_is_a_nightly_asan_debug_build() -> None:
+    run = _scheduled_asan_release("workflow_run_completed")
+    assert run.release_type == "nightly"
+    assert run.classification.build_variant == "asan-debug"
+    assert run.classification.release_version == _RELEASE_VERSION
+    assert run.classification.version_marker == "+asan"
+    assert run.trigger_workflow_run_id == 600
+
+
+@pytest.mark.usefixtures("asan_enabled")
+def test_scheduled_asan_release_finalizes_asan_debug_document(
+    tmp_path: Path,
+) -> None:
+    setup = _setup_run(
+        600, build_variant="asan-debug", version=f"{_RELEASE_VERSION}+asan"
+    )
+    setup.classification.release_version = _RELEASE_VERSION
+    setup.classification.version_marker = "+asan"
+    tusj.update_status_json(_event(setup), repo_dir=tmp_path, commit_and_push=False)
+    # The started report carries no version yet, so only setup anchors the owner.
+    started = tusj.update_status_json(
+        _event(
+            _scheduled_asan_release("workflow_run_in_progress"),
+            event_type="workflow_run_in_progress",
+        ),
+        repo_dir=tmp_path,
+        commit_and_push=False,
+    )
+    assert started is None
+
+    out = tusj.update_status_json(
+        _event(_scheduled_asan_release("workflow_run_completed")),
+        repo_dir=tmp_path,
+        commit_and_push=False,
+    )
+    assert out == _nightly_asan_status_path(tmp_path)
+    assert not _nightly_status_path(tmp_path).exists()
+    doc = _load(out)
+    assert doc.completed_at is not None
+    assert doc.build_variant == "asan-debug"
+    assert doc.rocm_version == f"{_RELEASE_VERSION}+asan"
+    assert doc.trigger_workflow_run_id == 600
+
+
+@pytest.mark.usefixtures("asan_enabled")
 def test_asan_leaf_cannot_pollute_normally_owned_document(tmp_path: Path) -> None:
     # Core #65 regression: the normal setup run (500) owns the document. The asan
     # release runs later as run 600; its test leaves name 600 as their parent.
@@ -2694,12 +3236,372 @@ def test_asan_leaf_cannot_pollute_normally_owned_document(tmp_path: Path) -> Non
     )
     asan_leaf.workflow_run_id = 601
     asan_leaf.trigger_workflow_run_id = 600
-    asan_leaf.classification.build_variant = "asan"
+    asan_leaf.classification.build_variant = "asan-debug"
     tusj.update_status_json(_event(asan_leaf), repo_dir=tmp_path, commit_and_push=False)
 
     doc = _load(_nightly_status_path(tmp_path))
     assert doc.trigger_workflow_run_id == 500
     assert doc.summary.linux.rocm.test.success == 0
+
+
+@pytest.mark.usefixtures("asan_enabled")
+def test_release_and_asan_documents_coexist_and_finalize_independently(
+    tmp_path: Path,
+) -> None:
+    tusj.update_status_json(
+        _event(_setup_run(500)), repo_dir=tmp_path, commit_and_push=False
+    )
+    tusj.update_status_json(
+        _event(_setup_run(600, build_variant="asan-debug")),
+        repo_dir=tmp_path,
+        commit_and_push=False,
+    )
+
+    release_leaf = _leaf_run()
+    release_leaf.workflow_run_id = 501
+    release_leaf.trigger_workflow_run_id = 500
+    tusj.update_status_json(
+        _event(release_leaf), repo_dir=tmp_path, commit_and_push=False
+    )
+
+    asan_leaf = _leaf_run()
+    asan_leaf.workflow_run_id = 601
+    asan_leaf.trigger_workflow_run_id = 600
+    asan_leaf.classification.build_variant = "asan-debug"
+    tusj.update_status_json(_event(asan_leaf), repo_dir=tmp_path, commit_and_push=False)
+
+    asan_orchestrator = _orchestrator_run(
+        ".github/workflows/multi_arch_release_asan.yml"
+    )
+    asan_orchestrator.workflow_run_id = 600
+    asan_orchestrator.classification.build_variant = "asan-debug"
+    out = tusj.update_status_json(
+        _event(asan_orchestrator), repo_dir=tmp_path, commit_and_push=False
+    )
+
+    assert out == _nightly_asan_status_path(tmp_path)
+    release_doc = _load(_nightly_status_path(tmp_path))
+    asan_doc = _load(_nightly_asan_status_path(tmp_path))
+    assert release_doc.completed_at is None
+    assert release_doc.trigger_workflow_run_id == 500
+    assert release_doc.build_variant == "release"
+    assert release_doc.pipelines.rocm.build["linux"].run_id == 501
+    assert asan_doc.completed_at == "2026-06-19T15:18:00Z"
+    assert asan_doc.trigger_workflow_run_id == 600
+    assert asan_doc.build_variant == "asan-debug"
+    assert asan_doc.pipelines.rocm.build["linux"].run_id == 601
+
+
+# --- variant isolation through classify() ------------------------------------
+#
+# Every event here is a raw producer payload run through `from_dict` and
+# `classify()`, so the document it lands in is decided by the shipped
+# `derive_build_variant` / `derive_effective_owner_run_id`, never by
+# classification fields assigned in the test.
+
+
+def _raw_run(
+    run_id: int,
+    path: str,
+    inputs: dict[str, object],
+    *,
+    head_branch: str = "main",
+    captured_outputs: dict[str, dict[str, object]] | None = None,
+) -> dict[str, object]:
+    raw: dict[str, object] = {
+        "id": run_id,
+        "run_attempt": 1,
+        "event": "workflow_dispatch",
+        "path": path,
+        "status": "completed",
+        "conclusion": "success",
+        "head_branch": head_branch,
+        "created_at": "2026-06-19T15:08:00Z",
+        "run_started_at": "2026-06-19T15:08:00Z",
+        "updated_at": "2026-06-19T15:18:00Z",
+        "inputs": inputs,
+    }
+    if captured_outputs is not None:
+        raw["captured_outputs"] = captured_outputs
+    return raw
+
+
+def _classified(raw: dict[str, object]) -> WorkflowRunRecord:
+    run = WorkflowRunRecord.from_dict(raw)
+    classify(run, "ROCm/rockrel")
+    return run
+
+
+@dataclass(frozen=True)
+class _ReleaseRun:
+    """One top-level release run (`owner`) and the events its producers send.
+
+    `tracking_id` is what the orchestrator stamps on every workflow it triggers;
+    setup and the per-platform release share the orchestrator's run id
+    (`workflow_call`), while the build and PyTorch leaves are dispatched runs
+    with their own ids.
+    """
+
+    owner: int
+    build_variant: str
+    version: str
+    release_type: str = "nightly"
+    head_branch: str = "main"
+    tracking_id: str = ""
+
+    @property
+    def orchestrator_path(self) -> str:
+        if self.build_variant == "asan-debug":
+            return ".github/workflows/multi_arch_release_asan.yml"
+        return ".github/workflows/multi_arch_release.yml"
+
+    def _tracking_id(self) -> str:
+        return (
+            self.tracking_id or f"{self.owner};{self.release_type};{self.build_variant}"
+        )
+
+    def setup(self) -> WorkflowRunRecord:
+        return _classified(
+            _raw_run(
+                self.owner,
+                ".github/workflows/setup_multi_arch.yml",
+                {
+                    "build_variant": self.build_variant,
+                    "quartz_tracking_id": self._tracking_id(),
+                    "release_type": self.release_type,
+                    "build_pytorch": True,
+                    "build_jax": False,
+                },
+                head_branch=self.head_branch,
+                captured_outputs={
+                    "setup": {
+                        "result": "success",
+                        "outputs": {"rocm_package_version": self.version},
+                    }
+                },
+            )
+        )
+
+    def build_leaf(self) -> WorkflowRunRecord:
+        return _classified(
+            _raw_run(
+                self.owner + 1,
+                ".github/workflows/multi_arch_build_portable_linux.yml",
+                {
+                    "release_type": self.release_type,
+                    "rocm_version": self.version,
+                    "amdgpu_families": "gfx942",
+                    "quartz_tracking_id": self._tracking_id(),
+                },
+                head_branch=self.head_branch,
+            )
+        )
+
+    def pytorch_leaf(self) -> WorkflowRunRecord:
+        return _classified(
+            _raw_run(
+                self.owner + 2,
+                ".github/workflows/multi_arch_release_linux_pytorch_wheels.yml",
+                {
+                    "release_type": self.release_type,
+                    "rocm_version": self.version,
+                    "amdgpu_families": "gfx942",
+                    "quartz_tracking_id": self._tracking_id(),
+                },
+                head_branch=self.head_branch,
+            )
+        )
+
+    def linux_release(self) -> WorkflowRunRecord:
+        return _classified(
+            _raw_run(
+                self.owner,
+                ".github/workflows/multi_arch_release_linux.yml",
+                {
+                    "release_type": self.release_type,
+                    "rocm_package_version": self.version,
+                    "quartz_tracking_id": self._tracking_id(),
+                },
+                head_branch=self.head_branch,
+                captured_outputs=_release_captured_outputs(),
+            )
+        )
+
+    def orchestrator(
+        self, inputs: dict[str, object] | None = None
+    ) -> WorkflowRunRecord:
+        return _classified(
+            _raw_run(
+                self.owner,
+                self.orchestrator_path,
+                {"release_type": self.release_type, **(inputs or {})},
+                head_branch=self.head_branch,
+                captured_outputs={
+                    "setup": {
+                        "result": "success",
+                        "outputs": {"rocm_package_version": self.version},
+                    }
+                },
+            )
+        )
+
+    def progress_events(self) -> list[WorkflowRunRecord]:
+        return [
+            self.setup(),
+            self.build_leaf(),
+            self.pytorch_leaf(),
+            self.linux_release(),
+        ]
+
+
+_RELEASE_RUN = _ReleaseRun(500, "release", _RELEASE_VERSION)
+_ASAN_RUN = _ReleaseRun(600, "asan-debug", f"{_RELEASE_VERSION}+asan")
+
+
+def _deliver(repo_dir: Path, runs: list[WorkflowRunRecord]) -> list[Path | None]:
+    return [
+        tusj.update_status_json(_event(run), repo_dir=repo_dir, commit_and_push=False)
+        for run in runs
+    ]
+
+
+def _assert_owned_and_finalized(doc: StatusDocument, release: _ReleaseRun) -> None:
+    assert doc.trigger_workflow_run_id == release.owner
+    assert doc.build_variant == release.build_variant
+    assert doc.rocm_version == release.version
+    assert doc.completed_at == "2026-06-19T15:18:00Z"
+    assert doc.summary.overall_status is Status.success
+    assert doc.pipelines.rocm.build["linux"].run_id == release.owner + 1
+    assert doc.pipelines.pytorch.build["linux"].run_id == release.owner + 2
+
+
+def test_classified_events_route_by_tracking_id_variant() -> None:
+    for release in (_RELEASE_RUN, _ASAN_RUN):
+        events = [*release.progress_events(), release.orchestrator()]
+        assert {run.classification.build_variant for run in events} == {
+            release.build_variant
+        }
+        assert {run.trigger_workflow_run_id for run in events} == {release.owner}
+
+
+@pytest.mark.usefixtures("asan_enabled")
+def test_nightly_variants_own_and_finalize_independently(tmp_path: Path) -> None:
+    release_path = _nightly_status_path(tmp_path)
+    asan_path = _nightly_asan_status_path(tmp_path)
+    nightly_root = tmp_path / "nightly"
+
+    assert set(_deliver(tmp_path, _ASAN_RUN.progress_events())) == {asan_path}
+    asan_snapshot = asan_path.read_bytes()
+    asan_latest = (nightly_root / "latest_asan-debug.json").readlink()
+
+    release_events = [*_RELEASE_RUN.progress_events(), _RELEASE_RUN.orchestrator()]
+    assert set(_deliver(tmp_path, release_events)) == {release_path}
+    assert asan_path.read_bytes() == asan_snapshot
+    assert (nightly_root / "latest_asan-debug.json").readlink() == asan_latest
+    assert not (nightly_root / "latest_good_asan-debug.json").exists()
+    release_snapshot = release_path.read_bytes()
+
+    assert _deliver(tmp_path, [_ASAN_RUN.orchestrator()]) == [asan_path]
+    assert release_path.read_bytes() == release_snapshot
+
+    _assert_owned_and_finalized(_load(release_path), _RELEASE_RUN)
+    _assert_owned_and_finalized(_load(asan_path), _ASAN_RUN)
+    release_target = Path(_NIGHTLY_DATE) / "status.json"
+    asan_target = Path(_NIGHTLY_DATE) / "status_asan-debug.json"
+    assert (nightly_root / "latest.json").readlink() == release_target
+    assert (nightly_root / "latest_good.json").readlink() == release_target
+    assert (nightly_root / "latest_asan-debug.json").readlink() == asan_target
+    assert (nightly_root / "latest_good_asan-debug.json").readlink() == asan_target
+
+
+def test_asan_documents_are_not_produced(tmp_path: Path) -> None:
+    asan_events = [*_ASAN_RUN.progress_events(), _ASAN_RUN.orchestrator()]
+    assert _deliver(tmp_path, asan_events) == [None] * len(asan_events)
+    release_events = [*_RELEASE_RUN.progress_events(), _RELEASE_RUN.orchestrator()]
+    assert set(_deliver(tmp_path, release_events)) == {_nightly_status_path(tmp_path)}
+
+    _assert_owned_and_finalized(_load(_nightly_status_path(tmp_path)), _RELEASE_RUN)
+    nightly_root = tmp_path / "nightly"
+    assert sorted(p.name for p in nightly_root.iterdir()) == [
+        _NIGHTLY_DATE,
+        "latest.json",
+        "latest_good.json",
+    ]
+    assert not _nightly_asan_status_path(tmp_path).exists()
+
+
+@pytest.mark.usefixtures("asan_enabled")
+def test_bkc_variants_keep_version_and_top_level_pointers_apart(
+    tmp_path: Path,
+) -> None:
+    release = _ReleaseRun(
+        500,
+        "release",
+        _BKC_VERSION,
+        release_type="nightly-bkc",
+        head_branch=_BKC_BRANCH,
+    )
+    asan = _ReleaseRun(
+        600,
+        "asan-debug",
+        f"{_BKC_VERSION}.asan",
+        release_type="nightly-bkc",
+        head_branch=_BKC_BRANCH,
+    )
+    bkc_root = tmp_path / "nightly-bkc"
+    version_root = bkc_root / _BKC_NIGHTLY_VERSION
+    release_path = version_root / _BKC_DATE / "status.json"
+    asan_path = version_root / _BKC_DATE / "status_asan-debug.json"
+
+    assert set(
+        _deliver(tmp_path, [*release.progress_events(), release.orchestrator()])
+    ) == {release_path}
+    assert not asan_path.exists()
+    assert not (bkc_root / "latest_asan-debug.json").exists()
+    release_snapshot = release_path.read_bytes()
+
+    assert set(_deliver(tmp_path, [*asan.progress_events(), asan.orchestrator()])) == {
+        asan_path
+    }
+    assert release_path.read_bytes() == release_snapshot
+
+    _assert_owned_and_finalized(_load(release_path), release)
+    _assert_owned_and_finalized(_load(asan_path), asan)
+    release_target = Path(_BKC_DATE) / "status.json"
+    asan_target = Path(_BKC_DATE) / "status_asan-debug.json"
+    assert (version_root / "latest.json").readlink() == release_target
+    assert (version_root / "latest_good.json").readlink() == release_target
+    assert (version_root / "latest_asan-debug.json").readlink() == asan_target
+    assert (version_root / "latest_good_asan-debug.json").readlink() == asan_target
+    top_release = Path(_BKC_NIGHTLY_VERSION) / release_target
+    top_asan = Path(_BKC_NIGHTLY_VERSION) / asan_target
+    assert (bkc_root / "latest.json").readlink() == top_release
+    assert (bkc_root / "latest_good.json").readlink() == top_release
+    assert (bkc_root / "latest_asan-debug.json").readlink() == top_asan
+    assert (bkc_root / "latest_good_asan-debug.json").readlink() == top_asan
+
+
+def test_untracked_variant_events_create_no_document(tmp_path: Path) -> None:
+    # "asan" is a known TheRock variant, but no status document tracks it.
+    untracked = _ReleaseRun(700, "asan", f"{_RELEASE_VERSION}+asan")
+    events = [
+        *untracked.progress_events(),
+        _ASAN_RUN.orchestrator(inputs={"build_variant": "asan"}),
+    ]
+    assert {run.classification.build_variant for run in events} == {"asan"}
+    assert _deliver(tmp_path, events) == [None] * len(events)
+    assert not (tmp_path / "nightly").exists()
+
+
+def test_two_field_tracking_id_release_populates_its_document(tmp_path: Path) -> None:
+    # TODO: drop with 2-field `quartz_tracking_id` support.
+    two_field = _ReleaseRun(500, "release", _RELEASE_VERSION, tracking_id="500;nightly")
+    events = [*two_field.progress_events(), two_field.orchestrator()]
+    assert {run.classification.build_variant for run in events} == {"release"}
+    assert set(_deliver(tmp_path, events)) == {_nightly_status_path(tmp_path)}
+
+    _assert_owned_and_finalized(_load(_nightly_status_path(tmp_path)), two_field)
+    assert not _nightly_asan_status_path(tmp_path).exists()
 
 
 # --- orchestrator re-run: ownership is (run_id, run_attempt) -----------------
@@ -3570,6 +4472,44 @@ def test_skip_workflow_names_are_all_disregarded(tmp_path: Path) -> None:
         )
         assert out is None, f"{name!r} was not disregarded"
     assert not any(tmp_path.rglob("status.json"))
+
+
+@pytest.mark.parametrize(
+    ("workflow", "platform", "pipeline_type", "pipeline_phase"),
+    [
+        ("test_multi_arch_linux_xla.yml", "linux", "xla", "test"),
+        (
+            "multi_arch_build_native_windows_packages.yml",
+            "windows",
+            "native_packages",
+            "msi",
+        ),
+    ],
+)
+def test_completion_without_status_json_slot_leaves_document_unchanged(
+    tmp_path: Path,
+    workflow: str,
+    platform: str,
+    pipeline_type: str,
+    pipeline_phase: str,
+) -> None:
+    # These classify to a slot status.json does not have (`xla`,
+    # `native_packages.msi`). A tracked run reaching an existing, owned document
+    # must be skipped before `upsert_leaf` (which would fail on the missing slot)
+    # and must leave the document unchanged.
+    _establish_owner(tmp_path)
+    status_path = _nightly_status_path(tmp_path)
+    before = status_path.read_text(encoding="utf-8")
+    run = _run(
+        path=f".github/workflows/{workflow}",
+        platform=platform,
+        pipeline_type=pipeline_type,
+        pipeline_phase=pipeline_phase,
+        architectures=["gfx950"],
+    )
+    out = tusj.update_status_json(_event(run), repo_dir=tmp_path, commit_and_push=False)
+    assert out is None
+    assert status_path.read_text(encoding="utf-8") == before
 
 
 def _test_component_run(

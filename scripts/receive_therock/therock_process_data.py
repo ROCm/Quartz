@@ -24,7 +24,8 @@ writes the GitHub Actions `inputs.payload_json` to a file and exports
 its path):
 
       python scripts/receive_therock/therock_process_data.py \\
-          --payload-file tests/fixtures/dispatch/sample.json
+          --payload-file \\
+          scripts/receive_therock/tests/therock_data/nightly_setup_completed.json
 
       DISPATCH_PAYLOAD_FILE=payload.json \\
           python scripts/receive_therock/therock_process_data.py --fetch-jobs
@@ -76,7 +77,7 @@ def build_parser() -> argparse.ArgumentParser:
         help=(
             "Fetch job details from the GitHub API during enrichment. "
             "Pass --fetch-jobs to enable, --no-fetch-jobs to disable. "
-            "Default: disabled (so local fixture replay does not hit "
+            "Default: disabled (so local test-data replay does not hit "
             "the live API). The receiver workflow always passes one of "
             "the two flags explicitly so the caller's intent is visible."
         ),
@@ -174,6 +175,9 @@ def main(argv: list[str]) -> int:
     log.info("Step 2: Enriching payload (fetch_jobs=%s)", args.fetch_jobs)
     payload = enrich_payload(payload, fetch_jobs=args.fetch_jobs)
     wr = payload.workflow_run
+    if wr is None:
+        log.error("Enrichment returned a payload without its workflow_run")
+        return 1
 
     if wr.enrichment_errors:
         total = len(wr.enrichment_errors)
@@ -182,7 +186,13 @@ def main(argv: list[str]) -> int:
 
     # Step 3: Classify derived fields on the workflow_run record.
     log.info("Step 3: Classifying derived fields")
-    classify(wr)
+    try:
+        classify(wr, payload.repository)
+    except ValueError as exc:
+        log.error(
+            "Classification failed for workflow_run %s: %s", wr.workflow_run_id, exc
+        )
+        return 1
     log.debug(
         "Classified: platform=%s pipeline_type=%s pipeline_phase=%s release_type=%s "
         "architectures=%s test_type=%s build_variant=%s",

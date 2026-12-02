@@ -1080,13 +1080,17 @@ def test_to_dict_keeps_zero_counts_in_summary() -> None:
 # --- schema_version migration -----------------------------------------------
 
 
-def test_from_dict_restamps_older_minor_to_current() -> None:
-    # An on-disk doc from an older minor (2.0, written before the current bump)
+@pytest.mark.parametrize("older", ["2.0", "2.1", "2.2"])
+def test_from_dict_restamps_older_minor_to_current(older: str) -> None:
+    # An on-disk doc from an older minor (written before the current bump)
     # reads successfully and is restamped to the current version, so the next
     # write upgrades the file in place. New fields fall back to their defaults.
-    doc = StatusDocument.from_dict({"schema_version": "2.0", "rocm_version": "7.0.0"})
+    doc = StatusDocument.from_dict({"schema_version": older, "rocm_version": "7.0.0"})
     assert doc.schema_version == SCHEMA_VERSION
     assert doc.to_dict()["schema_version"] == SCHEMA_VERSION
+    # 2.3 added `trigger_repository`; an older doc has none and does not emit it.
+    assert doc.trigger_repository is None
+    assert "trigger_repository" not in doc.to_dict()
 
 
 def test_from_dict_stamps_current_when_schema_version_absent() -> None:
@@ -1118,10 +1122,10 @@ def test_reads_real_published_older_minor_document() -> None:
     # reading documents already on disk.
     import json
 
-    fixture = (
-        Path(__file__).with_name("fixtures") / "published_status_v2_0_nightly.json"
+    data_file = (
+        Path(__file__).with_name("therock_data") / "published_status_v2_0_nightly.json"
     )
-    data = json.loads(fixture.read_text())
+    data = json.loads(data_file.read_text())
     assert data["schema_version"] == "2.0"
 
     doc = StatusDocument.from_dict(data)

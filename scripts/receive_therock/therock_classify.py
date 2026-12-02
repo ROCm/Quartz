@@ -28,6 +28,7 @@ from therock_types import (
     RELEASE_VERSION_BKC_RE,
     RELEASE_VERSION_NIGHTLY_RE,
     WORKFLOW_SPECS,
+    TheRockBuildVariant,
     WorkflowRunRecord,
     parse_quartz_tracking_id,
 )
@@ -40,13 +41,20 @@ RELEASE_CDN_PHASES: Final = frozenset({"release-linux", "release-windows"})
 log = logging.getLogger(__name__)
 
 
-def classify(wr: WorkflowRunRecord | None) -> None:
+def classify(wr: WorkflowRunRecord | None, repository: str) -> None:
+    """Populate `wr.classification`; `repository` is the dispatch envelope's."""
     if wr is None:
         return
+    if not repository:
+        raise ValueError(
+            f"classify: empty repository (workflow_run_id={wr.workflow_run_id!r})"
+        )
     c = wr.classification
+    c.repository = repository
     c.platform, c.pipeline_type, c.pipeline_phase = derive_platform_and_pipeline(wr)
     c.architectures = derive_architectures(wr)
     c.release_version = derive_release_version(wr)
+    c.version_marker = derive_version_marker(wr)
     wr.release_type = derive_release_type(wr)
     c.test_type = derive_test_type(wr)
     c.build_variant = derive_build_variant(wr)
@@ -254,11 +262,32 @@ def _canonicalize_bkc_version(v: str) -> str:
     return f"{m.group(1)}+bkc.{m.group(2)}" if m else v
 
 
+# TODO: decide whether the marker should follow the `quartz_tracking_id`
+# build variant instead of the version string, together with the ASAN
+# `rocm_version` scheme (see `_TRACKED_BUILD_VARIANTS` in
+# therock_update_status_json).
+_ASAN_VERSION_MARKER_RE: Final = re.compile(r"[.+]asan$")
+
+
+def derive_version_marker(wr: WorkflowRunRecord) -> str:
+    """The ASAN marker ending this run's ROCm version, verbatim, or "".
+
+    "10.2.0a20261005+asan" -> "+asan", "10.2.0rc1+asan" -> "+asan",
+    "10.1.0a20260811+bkc.20260813.asan" -> ".asan",
+    "2.12.0+rocm10.1.0a20260823.asan" -> ".asan", "7.10.0.dev0+asanfeature" -> "".
+    """
+    raw = (wr.rocm_version or "").strip()
+    m = _ASAN_VERSION_MARKER_RE.search(_rocm_version_segment(raw))
+    return m.group(0) if m else ""
+
+
 def derive_release_version(wr: WorkflowRunRecord) -> str | None:
+    """The canonical release version this run belongs to, without the ASAN
+    marker (see `derive_version_marker`)."""
     raw = (wr.rocm_version or "").strip()
     if not raw:
         return None
-    v = _rocm_version_segment(raw)
+    v = _ASAN_VERSION_MARKER_RE.sub("", _rocm_version_segment(raw))
     v = _normalize_native_version(v, wr) if "~" in v else v
     return _canonicalize_bkc_version(v)
 
@@ -277,7 +306,79 @@ def derive_test_type(wr: WorkflowRunRecord) -> str:
 
 
 def derive_build_variant(wr: WorkflowRunRecord) -> str:
-    return str(wr.inputs.get("build_variant") or "").strip()
+    """The release flavor this run belongs to, e.g. "release" or "asan-debug".
+
+    The top-level orchestrator and the setup run take their own `build_variant`
+    input verbatim when they declare one (see `_check_declared_build_variant`
+    for the values that raise instead). A top-level orchestrator that declares
+    none (e.g. `multi_arch_release.yml`, which has no such input) falls back to
+    the variant its phase always builds (see `FINALIZING_PHASE_BUILD_VARIANTS`).
+
+    Every other run reads it from the third field of the propagated
+    `quartz_tracking_id` (`"<run_id>;<release_type>;<build_variant>"`), never
+    from its own `build_variant` input. A 2-field `"<run_id>;<release_type>"`
+    id carries no variant and is `release`: it is stamped only by the release
+    build of TheRock versions that predate the build variant field (e.g. older
+    release branches). A run without an id (CI, tracking disabled) is empty.
+    """
+    c = wr.classification
+    top_level = is_top_level_orchestrator(wr)
+    tracking = parse_quartz_tracking_id(wr.inputs)
+    tracked_build_variant = str(tracking.build_variant or "")
+    if top_level or c.pipeline_type == "setup":
+        declared = str(wr.inputs.get("build_variant") or "").strip()
+        if declared:
+            _check_declared_build_variant(wr, declared, tracked_build_variant)
+            return declared
+    if top_level:
+        return FINALIZING_PHASE_BUILD_VARIANTS[c.pipeline_phase]
+    # TODO: drop the 2-field `"<run_id>;<release_type>"` id once no tracked
+    # release branch still runs a TheRock release workflow that stamps it.
+    if tracking.owner_run_id is not None and not tracked_build_variant:
+        return "release"
+    return tracked_build_variant
+
+
+def _check_declared_build_variant(
+    wr: WorkflowRunRecord, declared: str, tracked_build_variant: str
+) -> None:
+    """Raise when a declared `build_variant` input would misroute the run.
+
+    The run anchors or finalizes a document, so a value that would point it at
+    the wrong one is a producer bug, not something to guess around:
+      - any run: a value outside `TheRockBuildVariant` (e.g. "bogus");
+      - setup: a value that differs from its `quartz_tracking_id` variant, when
+        the id carries one (e.g. "asan-debug" with "123;nightly;release");
+      - top-level orchestrator: a tracked value ("release" / "asan-debug") that
+        differs from its phase's variant (e.g. "asan-debug" on `release`). A
+        known but untracked value (e.g. "asan") is kept; no document tracks it.
+    """
+    c = wr.classification
+    try:
+        TheRockBuildVariant(declared)
+    except ValueError as exc:
+        raise ValueError(
+            f"derive_build_variant: run {wr.workflow_run_id} declares unknown "
+            f"build_variant={declared!r}"
+        ) from exc
+    if c.pipeline_type == "setup":
+        if tracked_build_variant and declared != tracked_build_variant:
+            raise ValueError(
+                f"derive_build_variant: setup run {wr.workflow_run_id} declares "
+                f"build_variant={declared!r} but its quartz_tracking_id "
+                f"carries {tracked_build_variant!r}"
+            )
+        return
+    phase_variant = FINALIZING_PHASE_BUILD_VARIANTS[c.pipeline_phase]
+    if (
+        declared in FINALIZING_PHASE_BUILD_VARIANTS.values()
+        and declared != phase_variant
+    ):
+        raise ValueError(
+            f"derive_build_variant: {c.pipeline_phase} orchestrator run "
+            f"{wr.workflow_run_id} declares build_variant={declared!r} but its "
+            f"phase builds {phase_variant!r}"
+        )
 
 
 def derive_therock_commit(wr: WorkflowRunRecord) -> str:
@@ -322,9 +423,15 @@ def derive_source_run_id(wr: WorkflowRunRecord) -> str | None:
 # (e.g. python-packages) do not finalize a release either. Consumers such as
 # therock_update_status_json key off this same tuple to decide which
 # orchestrator run stamps the status.json document's completion signal.
-# `release-asan` is intentionally absent: asan runs must never own or finalize
-# the normal release document (they will get their own status.json file later).
-FINALIZING_PHASES: Final = frozenset({"release"})
+# Each finalizing phase owns the status document of the one build variant it
+# runs: `multi_arch_release.yml` (`release`) owns `status.json`, and
+# `multi_arch_release_asan.yml` (`release-asan`) always builds `asan-debug` and
+# owns `status_asan-debug.json`.
+FINALIZING_PHASE_BUILD_VARIANTS: Final[dict[str, str]] = {
+    "release": "release",
+    "release-asan": "asan-debug",
+}
+FINALIZING_PHASES: Final = frozenset(FINALIZING_PHASE_BUILD_VARIANTS)
 
 
 def is_top_level_orchestrator(wr: WorkflowRunRecord) -> bool:
@@ -344,17 +451,16 @@ def derive_effective_owner_run_id(wr: WorkflowRunRecord) -> int | None:
     place, so every downstream consumer (status.json today, the database
     later) sees the same resolved owner rather than each recomputing it.
 
-    The top-level `multi_arch_release.yml` orchestrator is the root of ownership
-    and therefore owns itself (it generates the id but does not carry it on its
-    own inputs). Every descendant run carries the owner directly in the
-    propagated `quartz_tracking_id`, so it is read from there rather than
-    reconstructed from artifact ids, URLs, or the immediate GitHub parent.
-    Returns None for runs outside a tracked release (CI, tracking disabled).
+    A top-level release orchestrator is the root of ownership and therefore owns
+    itself (it generates the id but does not carry it on its own inputs). Every
+    descendant run carries the owner directly in the propagated
+    `quartz_tracking_id`, so it is read from there rather than reconstructed
+    from artifact ids, URLs, or the immediate GitHub parent. Returns None for
+    runs outside a tracked release (CI, tracking disabled).
     """
     if is_top_level_orchestrator(wr):
         return wr.workflow_run_id
-    run_id, _ = parse_quartz_tracking_id(wr.inputs)
-    return run_id
+    return parse_quartz_tracking_id(wr.inputs).owner_run_id
 
 
 def _run_output_base(wr: WorkflowRunRecord) -> str | None:
@@ -499,7 +605,7 @@ def _native_package_urls(
 # bucket, and release-triggered devreleases are out of scope for now.
 _RELEASE_CDN_BASE: Final[dict[str, str]] = {
     "nightly": "https://nightly.repo.amd.com/rocm/",
-    "nightly-bkc": "https://d2f0ijhovwa9ap.cloudfront.net/rocm/",
+    "nightly-bkc": "https://bkc.repo.amd.com/rocm/",
     "prerelease": "https://rc.repo.amd.com/rocm/",
 }
 

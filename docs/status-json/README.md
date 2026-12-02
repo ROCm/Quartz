@@ -25,14 +25,15 @@ A `status.json` has the following shape:
 ```text
 status.json
 ├─ release metadata        rocm_version, build_date, release_type, build_variant,
-│                          therock_commit, pytorch_enabled, jax_enabled, timestamps
+│                          therock_commit, trigger_workflow_run_id, trigger_repository,
+│                          pytorch_enabled, jax_enabled, timestamps
 ├─ summary                 the at-a-glance rollup
 │  └─ <platform>           linux | windows
 │     ├─ status            worst-of rollup for the platform
 │     ├─ architectures     e.g. gfx942, gfx1201
 │     ├─ urls              tarballs, wheels, rpm/deb, artifacts index
 │     └─ <pipeline>        rocm | pytorch | jax | native_packages
-│        ├─ build          one status
+│        ├─ build          one status [+ status counts for PyTorch/JAX]
 │        └─ test           pass/fail counters
 └─ pipelines               deep per-arch / per-variant detail
 ```
@@ -59,6 +60,7 @@ directly to keys in the document:
 | **architecture**      | A GPU target, for example `gfx942` or `gfx1201` (the same identifiers ROCm uses).                                                                      |
 | **pipeline**          | One product built from a release: `rocm` (the ROCm stack itself), `pytorch`, `jax`, and `native_packages`. A release can produce several.              |
 | **phase**             | A stage of a pipeline: `build` and `test`. For `native_packages`, `rpm` or `deb` instead.                                                              |
+| **build variant**     | The release flavor, `release` or `asan-debug`. It selects the document: `status.json` for `release`, `status_<build_variant>.json` otherwise.          |
 | **variant**           | For PyTorch/JAX, one cell of the version matrix (for example Python 3.12 with a given Torch branch). Relevant only to consumers of PyTorch/JAX detail. |
 
 Not every pipeline runs on every platform, and `native_packages` is a special
@@ -71,28 +73,52 @@ case with no `build` / `test` phases:
 | `jax`             | `build`, `test`                 | linux only     |
 | `native_packages` | per package type (`rpm`, `deb`) | linux only     |
 
-`build` is a single status; `test` carries pass/fail counters. Each block is
-described in detail in [What is in a status.json](#what-is-in-a-statusjson)
-below.
+`build` is a single status; `test` carries pass/fail counters. The PyTorch and
+JAX `build` may also carry counters, one per Python x framework version build.
+Those counters are optional and are absent from documents written before
+schema 2.2. Each block is described in detail in
+[What is in a status.json](#what-is-in-a-statusjson) below.
+
+> **Note:** A successful build does not guarantee that its wheels were
+> published. `urls.wheels` points to a `whl-next/` index that holds all Python wheels
+> (ROCm, PyTorch, JAX), and it is set as soon as the ROCm wheels are
+> published, whether or not the PyTorch / JAX wheels are there yet.
 
 ## Endpoints
 
-Quartz publishes one `status.json` per release build (nightly/nightly-bkc/prerelease), plus stable pointers to the
-most recent builds.
+Quartz publishes one document per build variant, all sharing the same schema:
+`status.json` for the release build and `status_asan-debug.json` for the ASAN
+build. Each variant has its own `latest` / `latest_good` pointers (for example
+`latest.json` and `latest_asan-debug.json`) to its most recent runs, so a build
+of one never moves the other's.
 
-| Endpoint                                               | Points to                                                                                                             |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| `nightly/<date>/status.json`                           | A specific nightly, for example `nightly/20260707/status.json`                                                        |
-| `nightly/latest.json`                                  | The most recent nightly (any result, including still in progress)                                                     |
-| `nightly/latest_good.json`                             | The most recent fully-passing nightly                                                                                 |
-| `nightly-bkc/<nightly-version>/<bkc-date>/status.json` | A specific bkc nightly, for example `nightly-bkc/10.1.0a20260825/20260831/status.json`                                |
-| `nightly-bkc/<nightly-version>/latest.json`            | The most recent bkc nightly for that nightly version (any result, including still in progress)                        |
-| `nightly-bkc/<nightly-version>/latest_good.json`       | The most recent fully-passing bkc nightly for that nightly version                                                    |
-| `nightly-bkc/latest.json`                              | The most recent build of the highest bkc nightly version (by version number, not build date)                          |
-| `nightly-bkc/latest_good.json`                         | The highest-versioned fully-passing bkc build (may trail `latest.json` when the highest nightly version is not green) |
-| `prerelease/<major.minor>/<full>/status.json`          | A specific prerelease, for example `prerelease/7.14/7.14.0rc1/status.json`                                            |
-| `prerelease/latest.json`                               | The highest-versioned prerelease across all release lines (by version number, not build date)                         |
-| `prerelease/<major.minor>/latest.json`                 | The highest-versioned prerelease in one release line, e.g. `prerelease/7.14/latest.json`                              |
+Below, `<v>` stands for the variant suffix: empty for the release build,
+`_asan-debug` for ASAN. So `status<v>.json` is either `status.json` or
+`status_asan-debug.json`.
+
+The ASAN build is filed under the same version and date as the release build
+it was cut alongside, but its `rocm_version` keeps the `.asan` / `+asan` marker
+its packages carry (for example `10.2.0a20261005+asan` in
+`nightly/20261005/status_asan-debug.json`).
+
+> **Note:** ASAN documents are not produced yet. Until the ASAN `rocm_version`
+> scheme is settled, only `status.json` and its `latest.json` /
+> `latest_good.json` pointers are written; the `_asan-debug` files described
+> here do not exist.
+
+| Endpoint                                                  | Points to                                                                       |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `nightly/<date>/status<v>.json`                           | A specific nightly build of that variant                                        |
+| `nightly/latest<v>.json`                                  | The most recent build of that variant (including still in progress)             |
+| `nightly/latest_good<v>.json`                             | The most recent fully-passing build of that variant                             |
+| `nightly-bkc/<nightly-version>/<bkc-date>/status<v>.json` | A specific BKC nightly build of that variant                                    |
+| `nightly-bkc/<nightly-version>/latest<v>.json`            | The most recent BKC build of that variant for the nightly version               |
+| `nightly-bkc/<nightly-version>/latest_good<v>.json`       | The most recent fully-passing BKC build of that variant for the nightly version |
+| `nightly-bkc/latest<v>.json`                              | The most recent build of that variant for the highest BKC nightly version       |
+| `nightly-bkc/latest_good<v>.json`                         | The highest-versioned fully-passing BKC build of that variant                   |
+| `prerelease/<major.minor>/<full>/status<v>.json`          | A specific prerelease build of that variant                                     |
+| `prerelease/latest<v>.json`                               | The highest-versioned prerelease of that variant across all release lines       |
+| `prerelease/<major.minor>/latest<v>.json`                 | The highest-versioned prerelease of that variant in one release line            |
 
 Each is served as raw content. The raw URL form is:
 
@@ -100,13 +126,13 @@ Each is served as raw content. The raw URL form is:
 https://raw.githubusercontent.com/ROCm/quartz/main/nightly/latest.json
 ```
 
-> **Note on the pointer files:** Every `latest.json` and `latest_good.json` pointer
-> is a git symlink to the dated `status.json` it currently points at. Raw GitHub
-> serves a symlink as its target path (a one-line body like `20260707/status.json`),
-> not the file it points to, so a plain fetch returns that path rather than JSON. The
-> Python helper `load_status` follows this pointer for you transparently; if you
-> fetch it yourself, resolve the returned path against the pointer URL and fetch
-> again.
+> **Note on the pointer files:** Every `latest<v>.json` and `latest_good<v>.json`
+> pointer is a git symlink to the concrete `status<v>.json` it currently points
+> at. Raw GitHub serves a symlink as its target path (a one-line body like
+> `20260707/status_asan-debug.json`), not the file it points to, so a plain fetch
+> returns that path rather than JSON. The Python helper `read_status_json.load_status()` follows
+> this pointer for you transparently; if you fetch it yourself, resolve the
+> returned path against the pointer URL and fetch again.
 
 > **Note on `latest_good.json`:** "Fully passing" means the build's
 > `summary.overall_status` is `success` (a worst-of rollup, so this implies the
@@ -115,9 +141,10 @@ https://raw.githubusercontent.com/ROCm/quartz/main/nightly/latest.json
 > regresses to an in-progress or failed build. Because it points at the live
 > document rather than a copy of it, a build can stop being green after the
 > pointer was written (a re-run re-opens it, or a late leaf fails it); the pointer
-> is then withdrawn until some build is green again, so treat a missing
-> `latest_good.json` as "nothing good to offer right now". Prerelease has no
-> `latest_good.json` pointer yet.
+> then falls back to the newest build of that variant still passing, and is
+> dropped entirely when none is left, so treat a missing pointer as "nothing good
+> to offer right now". Prerelease has no `latest_good.json` pointer yet, for
+> any build variant.
 
 > These endpoints go live as TheRock release workflows are instrumented to report
 > to Quartz. Until a given release type is instrumented, its files may be absent.
@@ -152,6 +179,9 @@ For a complete, annotated example, see
 | `build_date`                       | `YYYYMMDD` of the build.                                                                                                             |
 | `build_variant`                    | Build flavor: `release`, or a sanitizer build such as `asan` (schema 2.1). `""` when no signal yet; key absent in pre-2.1 documents. |
 | `therock_commit`                   | The 40-hex TheRock commit the release was built from (schema 2.1). `""` until resolved; key absent in pre-2.1 documents.             |
+| `trigger_workflow_run_id`          | GitHub Actions run ID of the release orchestrator that owns this document.                                                           |
+| `trigger_run_attempt`              | Attempt of that run. A GitHub re-run keeps the run ID and bumps the attempt.                                                         |
+| `trigger_repository`               | GitHub `owner/repo` that runs `trigger_workflow_run_id` (schema 2.3). Absent before 2.3, where it is always `ROCm/rockrel`.          |
 | `pytorch_enabled` / `jax_enabled`  | Whether this release's dispatch built the PyTorch / JAX pipeline. Disable-only: absent means enabled (`true`).                       |
 | `completed_at`                     | `null` while the build is still running; a timestamp once done.                                                                      |
 | `summary.overall_status`           | Roll-up status over all platforms and pipelines.                                                                                     |
@@ -184,6 +214,14 @@ constituent is `failure`, the rollup is `failure`; if any is still
 
 Test phases in `summary` carry **counters** (one count per matrix entry), not a
 single status. Pass/fail is derived by summing or inspecting them.
+
+The `rocm` and `native_packages` builds are a single build each, so a single
+`status` is enough. PyTorch and JAX build one wheel set per Python x framework
+version, so their `build` may also carry the five counters next to its worst-of
+`status`. The counters are optional and absent from documents written before
+schema 2.2. For example, `"status": "failure"` with `"success": 14, "failure": 2`
+means 14 of 16 builds succeeded. Which ones is in
+`pipelines.<pipeline>.build.<platform>.variants`.
 
 ## Full schema reference
 

@@ -14,7 +14,7 @@
   "pytorch_enabled": true,
   "jax_enabled": true,
   "status_json_created": "2026-12-04T00:02:33Z",
-  "status_json_last_updated": "2026-12-04T05:56:55Z",
+  "status_json_last_updated": "2026-12-04T05:57:23Z",
   "summary": {
     "overall_status": "in_progress",
     "linux": {
@@ -91,9 +91,9 @@
           "skipped": 0
         },
         "test": {
-          "success": 6,
-          "failure": 1,
-          "in_progress": 12,
+          "success": 8,
+          "failure": 0,
+          "in_progress": 11,
           "cancelled": 0,
           "skipped": 0
         }
@@ -1820,10 +1820,6 @@
       "build": {
         "linux": {
           "status": "success",
-          "run_id": 47262822626,
-          "run_attempt": 1,
-          "started_at": "2026-12-04T03:56:50Z",
-          "completed_at": "2026-12-04T05:53:56Z",
           "variants": [
             {
               "py": "3.13",
@@ -2056,11 +2052,11 @@
       "test": {
         "linux": {
           "gfx94X-dcgpu": {
-            "status": "failure",
+            "status": "in_progress",
             "run_id": 47262822626,
             "run_attempt": 1,
-            "started_at": "2026-12-04T03:57:12Z",
-            "completed_at": "2026-12-04T05:53:32Z",
+            "started_at": "2026-12-04T04:39:36Z",
+            "completed_at": "2026-12-04T05:56:48Z",
             "variants": [
               {
                 "py": "3.14",
@@ -2092,10 +2088,10 @@
               {
                 "py": "3.12",
                 "jax_version": "0.11.2",
-                "status": "failure",
+                "status": "success",
                 "run_id": 47262822626,
                 "run_attempt": 1,
-                "started_at": "2026-12-04T03:57:12Z",
+                "started_at": "2026-12-04T04:43:14Z",
                 "completed_at": "2026-12-04T05:43:58Z"
               },
               {
@@ -2109,10 +2105,11 @@
               {
                 "py": "3.13",
                 "jax_version": "0.10.2",
-                "status": "in_progress",
+                "status": "success",
                 "run_id": 47262822626,
                 "run_attempt": 1,
-                "started_at": "2026-12-04T04:44:49Z"
+                "started_at": "2026-12-04T04:44:49Z",
+                "completed_at": "2026-12-04T05:56:37Z"
               },
               {
                 "py": "3.14",

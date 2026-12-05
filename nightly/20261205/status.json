@@ -14,7 +14,7 @@
   "pytorch_enabled": true,
   "jax_enabled": true,
   "status_json_created": "2026-12-05T00:01:54Z",
-  "status_json_last_updated": "2026-12-05T05:49:48Z",
+  "status_json_last_updated": "2026-12-05T05:49:52Z",
   "summary": {
     "overall_status": "failure",
     "linux": {
@@ -76,7 +76,7 @@
         "test_full": {
           "success": 0,
           "failure": 0,
-          "in_progress": 2,
+          "in_progress": 3,
           "cancelled": 0,
           "skipped": 0
         }
@@ -952,7 +952,7 @@
         "linux": {
           "gfx94X-dcgpu": {
             "status": "in_progress",
-            "run_id": 47485593027,
+            "run_id": 47485746601,
             "run_attempt": 1,
             "started_at": "2026-12-05T05:29:00Z",
             "variants": [
@@ -971,6 +971,14 @@
                 "run_id": 47485593027,
                 "run_attempt": 1,
                 "started_at": "2026-12-05T05:47:16Z"
+              },
+              {
+                "py": "3.12",
+                "torch": "release/2.13",
+                "status": "in_progress",
+                "run_id": 47485746601,
+                "run_attempt": 1,
+                "started_at": "2026-12-05T05:49:09Z"
               }
             ]
           }

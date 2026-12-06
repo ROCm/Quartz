@@ -14,7 +14,7 @@
   "pytorch_enabled": true,
   "jax_enabled": true,
   "status_json_created": "2026-12-06T00:01:44Z",
-  "status_json_last_updated": "2026-12-06T05:12:45Z",
+  "status_json_last_updated": "2026-12-06T05:12:59Z",
   "summary": {
     "overall_status": "failure",
     "linux": {
@@ -77,9 +77,9 @@
       "jax": {
         "build": {
           "status": "in_progress",
-          "success": 13,
+          "success": 17,
           "failure": 0,
-          "in_progress": 10,
+          "in_progress": 6,
           "cancelled": 0,
           "skipped": 2
         },
@@ -595,6 +595,9 @@
       "build": {
         "linux": {
           "status": "in_progress",
+          "run_id": 47606616199,
+          "run_attempt": 1,
+          "started_at": "2026-12-06T04:07:36Z",
           "variants": [
             {
               "py": "3.12",
@@ -607,18 +610,20 @@
             {
               "py": "3.12",
               "jax_version": "0.12.0",
-              "status": "in_progress",
+              "status": "success",
               "run_id": 47606616199,
               "run_attempt": 1,
-              "started_at": "2026-12-06T04:07:36Z"
+              "started_at": "2026-12-06T04:07:36Z",
+              "completed_at": "2026-12-06T05:11:21Z"
             },
             {
               "py": "3.14",
               "jax_version": "0.11.0",
-              "status": "in_progress",
+              "status": "success",
               "run_id": 47606616199,
               "run_attempt": 1,
-              "started_at": "2026-12-06T04:07:36Z"
+              "started_at": "2026-12-06T04:07:36Z",
+              "completed_at": "2026-12-06T05:11:55Z"
             },
             {
               "py": "3.12",
@@ -748,10 +753,11 @@
             {
               "py": "3.13",
               "jax_version": "0.11.2",
-              "status": "in_progress",
+              "status": "success",
               "run_id": 47606616199,
               "run_attempt": 1,
-              "started_at": "2026-12-06T04:07:36Z"
+              "started_at": "2026-12-06T04:07:36Z",
+              "completed_at": "2026-12-06T05:11:31Z"
             },
             {
               "py": "3.14",
@@ -797,10 +803,11 @@
             {
               "py": "3.13",
               "jax_version": "tip",
-              "status": "in_progress",
+              "status": "success",
               "run_id": 47606616199,
               "run_attempt": 1,
-              "started_at": "2026-12-06T04:07:36Z"
+              "started_at": "2026-12-06T04:07:36Z",
+              "completed_at": "2026-12-06T05:11:12Z"
             },
             {
               "py": "3.14",
@@ -820,7 +827,7 @@
             "status": "in_progress",
             "run_id": 47606616199,
             "run_attempt": 1,
-            "started_at": "2026-12-06T04:07:13Z",
+            "started_at": "2026-12-06T04:07:56Z",
             "variants": [
               {
                 "py": "3.14",
@@ -836,7 +843,7 @@
                 "status": "in_progress",
                 "run_id": 47606616199,
                 "run_attempt": 1,
-                "started_at": "2026-12-06T05:03:58Z"
+                "started_at": "2026-12-06T04:07:56Z"
               },
               {
                 "py": "3.14",
@@ -924,7 +931,7 @@
                 "status": "in_progress",
                 "run_id": 47606616199,
                 "run_attempt": 1,
-                "started_at": "2026-12-06T04:07:13Z"
+                "started_at": "2026-12-06T05:11:21Z"
               },
               {
                 "py": "3.13",
@@ -932,7 +939,7 @@
                 "status": "in_progress",
                 "run_id": 47606616199,
                 "run_attempt": 1,
-                "started_at": "2026-12-06T04:07:13Z"
+                "started_at": "2026-12-06T05:11:31Z"
               },
               {
                 "py": "3.14",
@@ -940,7 +947,7 @@
                 "status": "in_progress",
                 "run_id": 47606616199,
                 "run_attempt": 1,
-                "started_at": "2026-12-06T04:07:13Z"
+                "started_at": "2026-12-06T05:11:55Z"
               }
             ]
           }

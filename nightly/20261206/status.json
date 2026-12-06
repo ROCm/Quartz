@@ -14,7 +14,7 @@
   "pytorch_enabled": true,
   "jax_enabled": true,
   "status_json_created": "2026-12-06T00:01:44Z",
-  "status_json_last_updated": "2026-12-06T05:18:44Z",
+  "status_json_last_updated": "2026-12-06T05:20:47Z",
   "summary": {
     "overall_status": "failure",
     "linux": {
@@ -77,9 +77,9 @@
       "jax": {
         "build": {
           "status": "in_progress",
-          "success": 19,
+          "success": 22,
           "failure": 0,
-          "in_progress": 4,
+          "in_progress": 1,
           "cancelled": 0,
           "skipped": 2
         },
@@ -595,9 +595,6 @@
       "build": {
         "linux": {
           "status": "in_progress",
-          "run_id": 47606616199,
-          "run_attempt": 1,
-          "started_at": "2026-12-06T04:07:36Z",
           "variants": [
             {
               "py": "3.12",
@@ -682,10 +679,11 @@
             {
               "py": "3.11",
               "jax_version": "0.10.2",
-              "status": "in_progress",
+              "status": "success",
               "run_id": 47606616199,
               "run_attempt": 1,
-              "started_at": "2026-12-06T04:07:36Z"
+              "started_at": "2026-12-06T04:07:36Z",
+              "completed_at": "2026-12-06T05:17:29Z"
             },
             {
               "py": "3.12",
@@ -771,18 +769,20 @@
             {
               "py": "3.14",
               "jax_version": "main",
-              "status": "in_progress",
+              "status": "success",
               "run_id": 47606616199,
               "run_attempt": 1,
-              "started_at": "2026-12-06T04:13:12Z"
+              "started_at": "2026-12-06T04:13:12Z",
+              "completed_at": "2026-12-06T05:20:01Z"
             },
             {
               "py": "3.14",
               "jax_version": "0.12.0",
-              "status": "in_progress",
+              "status": "success",
               "run_id": 47606616199,
               "run_attempt": 1,
-              "started_at": "2026-12-06T04:07:36Z"
+              "started_at": "2026-12-06T04:07:36Z",
+              "completed_at": "2026-12-06T05:17:50Z"
             },
             {
               "py": "3.12",
@@ -829,7 +829,8 @@
             "status": "in_progress",
             "run_id": 47606616199,
             "run_attempt": 1,
-            "started_at": "2026-12-06T04:07:13Z",
+            "started_at": "2026-12-06T05:01:45Z",
+            "completed_at": "2026-12-06T05:04:19Z",
             "variants": [
               {
                 "py": "3.14",
@@ -845,7 +846,7 @@
                 "status": "in_progress",
                 "run_id": 47606616199,
                 "run_attempt": 1,
-                "started_at": "2026-12-06T04:07:56Z"
+                "started_at": "2026-12-06T05:03:58Z"
               },
               {
                 "py": "3.14",
@@ -885,7 +886,7 @@
                 "status": "in_progress",
                 "run_id": 47606616199,
                 "run_attempt": 1,
-                "started_at": "2026-12-06T04:07:13Z"
+                "started_at": "2026-12-06T05:07:11Z"
               },
               {
                 "py": "3.13",
@@ -973,7 +974,7 @@
                 "status": "in_progress",
                 "run_id": 47606616199,
                 "run_attempt": 1,
-                "started_at": "2026-12-06T04:07:13Z"
+                "started_at": "2026-12-06T05:17:30Z"
               },
               {
                 "py": "3.14",
@@ -981,7 +982,7 @@
                 "status": "in_progress",
                 "run_id": 47606616199,
                 "run_attempt": 1,
-                "started_at": "2026-12-06T04:07:13Z"
+                "started_at": "2026-12-06T05:17:50Z"
               }
             ]
           }

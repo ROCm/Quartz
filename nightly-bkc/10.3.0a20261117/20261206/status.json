@@ -12,7 +12,7 @@
   "pytorch_enabled": true,
   "jax_enabled": true,
   "status_json_created": "2026-12-06T03:11:09Z",
-  "status_json_last_updated": "2026-12-06T06:42:45Z",
+  "status_json_last_updated": "2026-12-06T06:42:49Z",
   "summary": {
     "overall_status": "in_progress",
     "linux": {
@@ -21,15 +21,15 @@
         "gfx125X-dcgpu"
       ],
       "urls": {
-        "tarballs": "https://therock-bkc-artifacts.s3.amazonaws.com/47601874182-linux/tarballs/",
-        "wheels": "https://therock-bkc-artifacts.s3.amazonaws.com/47601874182-linux/python/",
+        "tarballs": "https://bkc.repo.amd.com/rocm/core/tarball/",
+        "wheels": "https://bkc.repo.amd.com/rocm/whl-next/",
         "artifacts": "https://therock-bkc-artifacts.s3.amazonaws.com/47601874182-linux/index.html",
-        "rpm": "https://therock-bkc-artifacts.s3.amazonaws.com/47601874182-linux/packages/rpm/x86_64",
-        "deb": "https://therock-bkc-artifacts.s3.amazonaws.com/47601874182-linux/packages/deb"
+        "rpm": "https://bkc.repo.amd.com/rocm/core/packages/<os-profile>/20261206-47601874182/",
+        "deb": "https://bkc.repo.amd.com/rocm/core/packages/<os-profile>/20261206-47601874182/"
       },
       "rocm": {
         "build": {
-          "status": "in_progress"
+          "status": "success"
         },
         "test": {
           "success": 0,
@@ -106,10 +106,11 @@
     "rocm": {
       "build": {
         "linux": {
-          "status": "in_progress",
+          "status": "success",
           "run_id": 47601874182,
           "run_attempt": 1,
-          "started_at": "2026-12-06T03:10:17Z"
+          "started_at": "2026-12-06T03:10:17Z",
+          "completed_at": "2026-12-06T06:42:16Z"
         }
       },
       "test": {

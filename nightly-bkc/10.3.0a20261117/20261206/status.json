@@ -12,7 +12,7 @@
   "pytorch_enabled": true,
   "jax_enabled": true,
   "status_json_created": "2026-12-06T03:11:09Z",
-  "status_json_last_updated": "2026-12-06T05:35:15Z",
+  "status_json_last_updated": "2026-12-06T05:35:21Z",
   "summary": {
     "overall_status": "in_progress",
     "linux": {
@@ -24,7 +24,8 @@
         "tarballs": "https://therock-bkc-artifacts.s3.amazonaws.com/47601874182-linux/tarballs/",
         "wheels": "https://therock-bkc-artifacts.s3.amazonaws.com/47601874182-linux/python/",
         "artifacts": "https://therock-bkc-artifacts.s3.amazonaws.com/47601874182-linux/index.html",
-        "rpm": "https://therock-bkc-artifacts.s3.amazonaws.com/47601874182-linux/packages/rpm/x86_64/"
+        "rpm": "https://therock-bkc-artifacts.s3.amazonaws.com/47601874182-linux/packages/rpm/x86_64/",
+        "deb": "https://therock-bkc-artifacts.s3.amazonaws.com/47601874182-linux/packages/deb/"
       },
       "rocm": {
         "build": {
@@ -124,6 +125,12 @@
     },
     "native_packages": {
       "rpm": {
+        "status": "in_progress",
+        "run_id": 47601874182,
+        "run_attempt": 1,
+        "started_at": "2026-12-06T03:10:17Z"
+      },
+      "deb": {
         "status": "in_progress",
         "run_id": 47601874182,
         "run_attempt": 1,

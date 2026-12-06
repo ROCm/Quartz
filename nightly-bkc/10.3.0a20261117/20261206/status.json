@@ -12,13 +12,19 @@
   "pytorch_enabled": true,
   "jax_enabled": true,
   "status_json_created": "2026-12-06T03:11:09Z",
-  "status_json_last_updated": "2026-12-06T03:11:09Z",
+  "status_json_last_updated": "2026-12-06T03:11:33Z",
   "summary": {
     "overall_status": "in_progress",
     "linux": {
       "status": "in_progress",
-      "architectures": [],
-      "urls": {},
+      "architectures": [
+        "gfx125X-dcgpu"
+      ],
+      "urls": {
+        "tarballs": "https://therock-bkc-artifacts.s3.amazonaws.com/47601874182-linux/tarballs/",
+        "wheels": "https://therock-bkc-artifacts.s3.amazonaws.com/47601874182-linux/python/",
+        "artifacts": "https://therock-bkc-artifacts.s3.amazonaws.com/47601874182-linux/index.html"
+      },
       "rocm": {
         "build": {
           "status": "in_progress"
@@ -65,12 +71,12 @@
       }
     },
     "windows": {
-      "status": "in_progress",
+      "status": "skipped",
       "architectures": [],
       "urls": {},
       "rocm": {
         "build": {
-          "status": "in_progress"
+          "status": "skipped"
         },
         "test": {
           "success": 0,
@@ -82,7 +88,7 @@
       },
       "pytorch": {
         "build": {
-          "status": "in_progress"
+          "status": "skipped"
         },
         "test": {
           "success": 0,
@@ -94,5 +100,17 @@
       }
     }
   },
-  "pipelines": {}
+  "pipelines": {
+    "rocm": {
+      "build": {
+        "linux": {
+          "status": "in_progress",
+          "run_id": 47601874182,
+          "run_attempt": 1,
+          "started_at": "2026-12-06T03:10:17Z"
+        }
+      },
+      "test": {}
+    }
+  }
 }

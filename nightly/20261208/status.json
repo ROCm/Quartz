@@ -14,7 +14,7 @@
   "pytorch_enabled": true,
   "jax_enabled": true,
   "status_json_created": "2026-12-08T00:01:42Z",
-  "status_json_last_updated": "2026-12-08T13:10:39Z",
+  "status_json_last_updated": "2026-12-08T13:30:29Z",
   "summary": {
     "overall_status": "failure",
     "linux": {
@@ -75,8 +75,8 @@
         },
         "test_full": {
           "success": 0,
-          "failure": 2,
-          "in_progress": 2,
+          "failure": 3,
+          "in_progress": 1,
           "cancelled": 0,
           "skipped": 0
         }
@@ -1917,7 +1917,7 @@
             "run_id": 47995833850,
             "run_attempt": 1,
             "started_at": "2026-12-08T05:14:49Z",
-            "completed_at": "2026-12-08T11:16:20Z",
+            "completed_at": "2026-12-08T13:29:57Z",
             "variants": [
               {
                 "py": "3.12",
@@ -1940,10 +1940,11 @@
               {
                 "py": "3.12",
                 "torch": "release/2.15",
-                "status": "in_progress",
+                "status": "failure",
                 "run_id": 47995776705,
                 "run_attempt": 1,
-                "started_at": "2026-12-08T05:37:56Z"
+                "started_at": "2026-12-08T05:37:56Z",
+                "completed_at": "2026-12-08T13:29:57Z"
               },
               {
                 "py": "3.12",

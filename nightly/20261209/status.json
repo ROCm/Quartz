@@ -14,11 +14,11 @@
   "pytorch_enabled": true,
   "jax_enabled": true,
   "status_json_created": "2026-12-09T00:01:36Z",
-  "status_json_last_updated": "2026-12-09T06:26:08Z",
+  "status_json_last_updated": "2026-12-09T06:27:06Z",
   "summary": {
     "overall_status": "failure",
     "linux": {
-      "status": "in_progress",
+      "status": "failure",
       "architectures": [
         "gfx94X-dcgpu",
         "gfx110X-all",
@@ -84,9 +84,9 @@
           "skipped": 0
         },
         "test": {
-          "success": 18,
+          "success": 19,
           "failure": 0,
-          "in_progress": 1,
+          "in_progress": 0,
           "cancelled": 0,
           "skipped": 0
         }
@@ -1901,10 +1901,6 @@
       "build": {
         "linux": {
           "status": "success",
-          "run_id": 48225381305,
-          "run_attempt": 1,
-          "started_at": "2026-12-09T04:02:34Z",
-          "completed_at": "2026-12-09T06:24:04Z",
           "variants": [
             {
               "py": "3.12",
@@ -2137,10 +2133,11 @@
       "test": {
         "linux": {
           "gfx94X-dcgpu": {
-            "status": "in_progress",
+            "status": "success",
             "run_id": 48225381305,
             "run_attempt": 1,
-            "started_at": "2026-12-09T04:02:43Z",
+            "started_at": "2026-12-09T04:43:34Z",
+            "completed_at": "2026-12-09T06:26:30Z",
             "variants": [
               {
                 "py": "3.14",
@@ -2292,16 +2289,17 @@
                 "status": "success",
                 "run_id": 48225381305,
                 "run_attempt": 1,
-                "started_at": "2026-12-09T04:02:43Z",
+                "started_at": "2026-12-09T05:09:31Z",
                 "completed_at": "2026-12-09T06:00:03Z"
               },
               {
                 "py": "3.14",
                 "jax_version": "0.12.0",
-                "status": "in_progress",
+                "status": "success",
                 "run_id": 48225381305,
                 "run_attempt": 1,
-                "started_at": "2026-12-09T05:12:04Z"
+                "started_at": "2026-12-09T05:12:04Z",
+                "completed_at": "2026-12-09T06:26:22Z"
               },
               {
                 "py": "3.11",

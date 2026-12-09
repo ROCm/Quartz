@@ -14,7 +14,7 @@
   "pytorch_enabled": true,
   "jax_enabled": true,
   "status_json_created": "2026-12-09T00:01:36Z",
-  "status_json_last_updated": "2026-12-09T07:55:18Z",
+  "status_json_last_updated": "2026-12-09T07:55:44Z",
   "summary": {
     "overall_status": "failure",
     "linux": {
@@ -146,8 +146,8 @@
         },
         "test": {
           "success": 0,
-          "failure": 32,
-          "in_progress": 10,
+          "failure": 34,
+          "in_progress": 8,
           "cancelled": 0,
           "skipped": 0
         }
@@ -1403,10 +1403,11 @@
         },
         "windows": {
           "gfx110X-all": {
-            "status": "in_progress",
+            "status": "failure",
             "run_id": 48216909383,
             "run_attempt": 2,
             "started_at": "2026-12-09T07:30:54Z",
+            "completed_at": "2026-12-09T07:54:44Z",
             "variants": [
               {
                 "py": "3.11",
@@ -1427,10 +1428,11 @@
               {
                 "py": "3.11",
                 "torch": "release/2.13",
-                "status": "in_progress",
+                "status": "failure",
                 "run_id": 48216909383,
                 "run_attempt": 2,
-                "started_at": "2026-12-09T07:31:01Z"
+                "started_at": "2026-12-09T07:31:01Z",
+                "completed_at": "2026-12-09T07:54:44Z"
               }
             ]
           },
@@ -1471,15 +1473,16 @@
             "run_id": 48216909383,
             "run_attempt": 2,
             "started_at": "2026-12-09T07:29:01Z",
-            "completed_at": "2026-12-09T07:53:58Z",
+            "completed_at": "2026-12-09T07:55:03Z",
             "variants": [
               {
                 "py": "3.11",
                 "torch": "release/2.15",
-                "status": "in_progress",
+                "status": "failure",
                 "run_id": 48216909383,
                 "run_attempt": 2,
-                "started_at": "2026-12-09T07:29:01Z"
+                "started_at": "2026-12-09T07:29:01Z",
+                "completed_at": "2026-12-09T07:55:03Z"
               },
               {
                 "py": "3.11",

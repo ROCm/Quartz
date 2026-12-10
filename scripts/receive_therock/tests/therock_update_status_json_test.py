@@ -4143,7 +4143,6 @@ def test_skip_workflow_names_are_all_disregarded(tmp_path: Path) -> None:
             "native_packages",
             "msi",
         ),
-        ("test_artifacts.yml", "wsl", "rocm", "test"),
     ],
 )
 def test_completion_without_status_json_slot_leaves_document_unchanged(
@@ -4154,9 +4153,9 @@ def test_completion_without_status_json_slot_leaves_document_unchanged(
     pipeline_phase: str,
 ) -> None:
     # These classify to a slot status.json does not have (`xla`,
-    # `native_packages.msi`, the `wsl` platform). A tracked run reaching an
-    # existing, owned document must be skipped before `upsert_leaf` (which would
-    # fail on the missing slot) and must leave the document unchanged.
+    # `native_packages.msi`). A tracked run reaching an existing, owned document
+    # must be skipped before `upsert_leaf` (which would fail on the missing slot)
+    # and must leave the document unchanged.
     _establish_owner(tmp_path)
     status_path = _nightly_status_path(tmp_path)
     before = status_path.read_text(encoding="utf-8")
@@ -4166,6 +4165,25 @@ def test_completion_without_status_json_slot_leaves_document_unchanged(
         pipeline_type=pipeline_type,
         pipeline_phase=pipeline_phase,
         architectures=["gfx950"],
+    )
+    out = tusj.update_status_json(_event(run), repo_dir=tmp_path, commit_and_push=False)
+    assert out is None
+    assert status_path.read_text(encoding="utf-8") == before
+
+
+def test_wsl_test_completion_leaves_document_unchanged(tmp_path: Path) -> None:
+    # `upsert_leaf` would accept a `wsl` platform key (`TestPhase` is a free-form
+    # dict), so this checks the explicit guard that keeps it out of the document
+    # until the schema adds a `wsl` slot.
+    _establish_owner(tmp_path)
+    status_path = _nightly_status_path(tmp_path)
+    before = status_path.read_text(encoding="utf-8")
+    run = _run(
+        path=".github/workflows/test_artifacts.yml",
+        platform="wsl",
+        pipeline_type="rocm",
+        pipeline_phase="test",
+        architectures=["gfx110X-all"],
     )
     out = tusj.update_status_json(_event(run), repo_dir=tmp_path, commit_and_push=False)
     assert out is None

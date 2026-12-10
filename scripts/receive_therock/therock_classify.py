@@ -134,7 +134,7 @@ def _platform_from_test_runs_on(wr: WorkflowRunRecord) -> str:
     # WSL runners (e.g. `wsl-gfx1101-gpu-rocm`) test the Linux build inside WSL2
     # on a Windows host. They get their own platform so their results never
     # share, and overwrite, the native Linux results for the same arch.
-    if "wsl" in runs_on:
+    if runs_on.startswith("wsl-"):
         return "wsl"
     # Linux is the deliberate default when no runner label is present (or it
     # names no windows runner): test_artifacts runs on linux unless explicitly

@@ -2241,7 +2241,9 @@ def update_status_json(
             return None
 
         # WSL test runs (the Linux build tested on WSL runners) classify to
-        # platform `wsl`, which has no status.json slot yet.
+        # platform `wsl`. status.json has no `wsl` slot yet, and nothing else
+        # rejects the key (`TestPhase` is a free-form dict), so this guard is
+        # what keeps `wsl` out of the document until the schema adds it.
         if c.platform == "wsl":
             log.info(
                 "platform=wsl has no status.json slot yet (workflow_run_id=%s); "

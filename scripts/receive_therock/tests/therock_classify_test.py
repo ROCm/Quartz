@@ -771,10 +771,18 @@ class DerivePlatformAndPipelineTest(unittest.TestCase):
             path,
             inputs={"amdgpu_families": "gfx1100", "test_runs_on": "windows-strix-gpu"},
         )
+        wsl = _path_record(
+            path,
+            inputs={
+                "amdgpu_families": "gfx110X-all",
+                "test_runs_on": "wsl-gfx1101-gpu-rocm",
+            },
+        )
         self.assertEqual(derive_platform_and_pipeline(linux), ("linux", "rocm", "test"))
         self.assertEqual(
             derive_platform_and_pipeline(windows), ("windows", "rocm", "test")
         )
+        self.assertEqual(derive_platform_and_pipeline(wsl), ("wsl", "rocm", "test"))
 
     def test_test_artifacts_defaults_to_linux_without_windows_runner(self):
         rec = _path_record(

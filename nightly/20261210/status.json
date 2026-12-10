@@ -14,7 +14,7 @@
   "pytorch_enabled": true,
   "jax_enabled": true,
   "status_json_created": "2026-12-10T00:02:33Z",
-  "status_json_last_updated": "2026-12-10T06:35:12Z",
+  "status_json_last_updated": "2026-12-10T06:35:26Z",
   "summary": {
     "overall_status": "failure",
     "linux": {
@@ -126,13 +126,13 @@
         "gfx117X-all"
       ],
       "urls": {
-        "tarballs": "https://therock-nightly-artifacts.s3.amazonaws.com/48435868799-windows/tarballs/",
-        "wheels": "https://therock-nightly-artifacts.s3.amazonaws.com/48435868799-windows/python/",
+        "tarballs": "https://nightly.repo.amd.com/rocm/core/tarball/",
+        "wheels": "https://nightly.repo.amd.com/rocm/whl-next/",
         "artifacts": "https://therock-nightly-artifacts.s3.amazonaws.com/48435868799-windows/index.html"
       },
       "rocm": {
         "build": {
-          "status": "in_progress"
+          "status": "success"
         },
         "test": {
           "success": 0,
@@ -160,10 +160,11 @@
     "rocm": {
       "build": {
         "windows": {
-          "status": "in_progress",
+          "status": "success",
           "run_id": 48435868799,
           "run_attempt": 2,
-          "started_at": "2026-12-10T04:23:29Z"
+          "started_at": "2026-12-10T04:23:29Z",
+          "completed_at": "2026-12-10T06:34:42Z"
         },
         "linux": {
           "status": "success",

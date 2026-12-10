@@ -2240,6 +2240,16 @@ def update_status_json(
             )
             return None
 
+        # WSL test runs (the Linux build tested on WSL runners) classify to
+        # platform `wsl`, which has no status.json slot yet.
+        if c.platform == "wsl":
+            log.info(
+                "platform=wsl has no status.json slot yet (workflow_run_id=%s); "
+                "skipping",
+                workflow_run.workflow_run_id,
+            )
+            return None
+
         # See `_SKIP_WORKFLOW_NAMES` for why these workflows are disregarded.
         workflow_name = PurePosixPath(workflow_run.path).name
         if workflow_name in _SKIP_WORKFLOW_NAMES:

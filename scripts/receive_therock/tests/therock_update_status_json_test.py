@@ -4143,6 +4143,7 @@ def test_skip_workflow_names_are_all_disregarded(tmp_path: Path) -> None:
             "native_packages",
             "msi",
         ),
+        ("test_artifacts.yml", "wsl", "rocm", "test"),
     ],
 )
 def test_completion_without_status_json_slot_leaves_document_unchanged(
@@ -4153,9 +4154,9 @@ def test_completion_without_status_json_slot_leaves_document_unchanged(
     pipeline_phase: str,
 ) -> None:
     # These classify to a slot status.json does not have (`xla`,
-    # `native_packages.msi`). A tracked run reaching an existing, owned document
-    # must be skipped before `upsert_leaf` (which would fail on the missing slot)
-    # and must leave the document unchanged.
+    # `native_packages.msi`, the `wsl` platform). A tracked run reaching an
+    # existing, owned document must be skipped before `upsert_leaf` (which would
+    # fail on the missing slot) and must leave the document unchanged.
     _establish_owner(tmp_path)
     status_path = _nightly_status_path(tmp_path)
     before = status_path.read_text(encoding="utf-8")

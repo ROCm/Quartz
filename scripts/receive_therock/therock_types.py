@@ -216,7 +216,9 @@ class WorkflowSpec:
     """
 
     # "linux"/"windows" ("" for the platform-agnostic setup and the top-level
-    # release orchestrators, which fan out to both platforms).
+    # release orchestrators, which fan out to both platforms). "wsl" is only
+    # resolved from `test_runs_on` (see `platform_from_test_runs_on`) and has no
+    # status.json slot yet.
     platform: str
 
     # "rocm" | "pytorch" | "jax" | "xla" | "native_packages" | "setup" |
@@ -235,10 +237,11 @@ class WorkflowSpec:
     match_when: dict[str, str] = field(default_factory=dict)
 
     # When set, `platform` is ignored and resolved at classify time from the
-    # `test_runs_on` input: "windows" if it names a windows runner, else
-    # "linux". Used by `test_artifacts.yml` -- the one test workflow dispatched
-    # for both platforms with no static platform input (the linux and windows
-    # release orchestrators both call it, differing only by runner label).
+    # `test_runs_on` input: "wsl" if it names a WSL runner, "windows" if it names
+    # a windows runner, else "linux". Used by `test_artifacts.yml` -- the one test
+    # workflow dispatched for both platforms with no static platform input (the
+    # linux and windows release orchestrators both call it, differing only by
+    # runner label).
     platform_from_test_runs_on: bool = False
 
 

@@ -14,7 +14,7 @@
   "pytorch_enabled": true,
   "jax_enabled": true,
   "status_json_created": "2026-12-11T00:02:34Z",
-  "status_json_last_updated": "2026-12-11T05:44:06Z",
+  "status_json_last_updated": "2026-12-11T05:44:10Z",
   "summary": {
     "overall_status": "failure",
     "linux": {
@@ -41,7 +41,8 @@
       "urls": {
         "tarballs": "https://therock-nightly-artifacts.s3.amazonaws.com/48677756720-linux/tarballs/",
         "wheels": "https://therock-nightly-artifacts.s3.amazonaws.com/48677756720-linux/python/",
-        "artifacts": "https://therock-nightly-artifacts.s3.amazonaws.com/48677756720-linux/index.html"
+        "artifacts": "https://therock-nightly-artifacts.s3.amazonaws.com/48677756720-linux/index.html",
+        "deb": "https://therock-nightly-artifacts.s3.amazonaws.com/48677756720-linux/packages/deb/"
       },
       "rocm": {
         "build": {
@@ -81,7 +82,7 @@
       },
       "native_packages": {
         "rpm": {
-          "status": "in_progress"
+          "status": "skipped"
         },
         "deb": {
           "status": "in_progress"
@@ -998,6 +999,14 @@
             ]
           }
         }
+      }
+    },
+    "native_packages": {
+      "deb": {
+        "status": "in_progress",
+        "run_id": 48677756720,
+        "run_attempt": 2,
+        "started_at": "2026-12-11T05:16:35Z"
       }
     }
   }

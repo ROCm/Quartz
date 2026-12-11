@@ -253,6 +253,20 @@ class PlatformStatusFromReferenceTest(unittest.TestCase):
         # Windows does not run jax; the pipeline is absent.
         self.assertIsNone(self.windows.pipeline_build_status("jax"))
 
+    def test_rocm_artifact_and_publish_status(self):
+        self.assertEqual(self.linux.rocm_build_artifacts_status(), Status.success)
+        self.assertEqual(self.linux.publish_status(), Status.success)
+        self.assertEqual(self.linux.published_at(), "2026-04-08T10:15:00Z")
+
+        self.assertEqual(self.windows.rocm_build_artifacts_status(), Status.success)
+        self.assertEqual(self.windows.publish_status(), Status.failure)
+        self.assertIsNone(self.windows.published_at())
+
+        older = PlatformStatus("linux", {"rocm": {"build": {"status": "success"}}})
+        self.assertIsNone(older.rocm_build_artifacts_status())
+        self.assertIsNone(older.publish_status())
+        self.assertIsNone(older.published_at())
+
     def test_pipeline_test_counts(self):
         counts = self.linux.pipeline_test_counts("rocm")
         self.assertEqual(

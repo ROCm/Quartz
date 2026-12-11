@@ -14,7 +14,7 @@
   "pytorch_enabled": true,
   "jax_enabled": true,
   "status_json_created": "2026-12-11T00:02:34Z",
-  "status_json_last_updated": "2026-12-11T06:24:06Z",
+  "status_json_last_updated": "2026-12-11T06:35:16Z",
   "summary": {
     "overall_status": "failure",
     "linux": {
@@ -119,8 +119,8 @@
         },
         "test": {
           "success": 2,
-          "failure": 1,
-          "in_progress": 1,
+          "failure": 2,
+          "in_progress": 0,
           "cancelled": 0,
           "skipped": 0
         }
@@ -171,10 +171,11 @@
             "completed_at": "2026-12-11T06:01:54Z"
           },
           "gfx117X-all": {
-            "status": "in_progress",
+            "status": "failure",
             "run_id": 48698441061,
             "run_attempt": 1,
-            "started_at": "2026-12-11T02:28:50Z"
+            "started_at": "2026-12-11T02:28:50Z",
+            "completed_at": "2026-12-11T06:34:42Z"
           },
           "gfx110X-all": {
             "status": "success",

@@ -14,7 +14,7 @@
   "pytorch_enabled": true,
   "jax_enabled": true,
   "status_json_created": "2026-12-13T00:02:00Z",
-  "status_json_last_updated": "2026-12-13T05:24:25Z",
+  "status_json_last_updated": "2026-12-13T05:25:13Z",
   "summary": {
     "overall_status": "in_progress",
     "linux": {
@@ -76,10 +76,10 @@
       },
       "jax": {
         "build": {
-          "status": "in_progress",
-          "success": 23,
+          "status": "success",
+          "success": 24,
           "failure": 0,
-          "in_progress": 1,
+          "in_progress": 0,
           "cancelled": 0,
           "skipped": 1
         },
@@ -593,10 +593,7 @@
     "jax": {
       "build": {
         "linux": {
-          "status": "in_progress",
-          "run_id": 49065055960,
-          "run_attempt": 1,
-          "started_at": "2026-12-13T04:08:41Z",
+          "status": "success",
           "variants": [
             {
               "py": "3.12",
@@ -772,10 +769,11 @@
             {
               "py": "3.12",
               "jax_version": "main",
-              "status": "in_progress",
+              "status": "success",
               "run_id": 49065055960,
               "run_attempt": 1,
-              "started_at": "2026-12-13T04:14:24Z"
+              "started_at": "2026-12-13T04:14:24Z",
+              "completed_at": "2026-12-13T05:24:25Z"
             },
             {
               "py": "3.14",
@@ -831,7 +829,8 @@
             "status": "in_progress",
             "run_id": 49065055960,
             "run_attempt": 1,
-            "started_at": "2026-12-13T04:08:06Z",
+            "started_at": "2026-12-13T04:55:28Z",
+            "completed_at": "2026-12-13T05:03:29Z",
             "variants": [
               {
                 "py": "3.14",
@@ -895,7 +894,7 @@
                 "status": "in_progress",
                 "run_id": 49065055960,
                 "run_attempt": 1,
-                "started_at": "2026-12-13T04:08:06Z"
+                "started_at": "2026-12-13T05:05:30Z"
               },
               {
                 "py": "3.14",
@@ -903,7 +902,7 @@
                 "status": "in_progress",
                 "run_id": 49065055960,
                 "run_attempt": 1,
-                "started_at": "2026-12-13T04:08:06Z"
+                "started_at": "2026-12-13T05:05:52Z"
               },
               {
                 "py": "3.12",
@@ -911,7 +910,7 @@
                 "status": "in_progress",
                 "run_id": 49065055960,
                 "run_attempt": 1,
-                "started_at": "2026-12-13T04:08:06Z"
+                "started_at": "2026-12-13T05:08:02Z"
               },
               {
                 "py": "3.13",

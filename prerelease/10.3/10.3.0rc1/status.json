@@ -14,7 +14,7 @@
   "pytorch_enabled": true,
   "jax_enabled": true,
   "status_json_created": "2026-12-14T21:47:19Z",
-  "status_json_last_updated": "2026-12-15T03:01:03Z",
+  "status_json_last_updated": "2026-12-15T03:01:10Z",
   "summary": {
     "overall_status": "in_progress",
     "linux": {
@@ -73,17 +73,17 @@
       },
       "jax": {
         "build": {
-          "status": "in_progress",
-          "success": 18,
+          "status": "success",
+          "success": 19,
           "failure": 0,
-          "in_progress": 1,
+          "in_progress": 0,
           "cancelled": 0,
           "skipped": 0
         },
         "test": {
           "success": 0,
           "failure": 0,
-          "in_progress": 18,
+          "in_progress": 19,
           "cancelled": 0,
           "skipped": 0
         }
@@ -512,10 +512,11 @@
     "jax": {
       "build": {
         "linux": {
-          "status": "in_progress",
+          "status": "success",
           "run_id": 49442476364,
           "run_attempt": 1,
           "started_at": "2026-12-15T01:56:42Z",
+          "completed_at": "2026-12-15T02:57:56Z",
           "variants": [
             {
               "py": "3.13",
@@ -673,10 +674,11 @@
             {
               "py": "3.12",
               "jax_version": "0.11.0",
-              "status": "in_progress",
+              "status": "success",
               "run_id": 49442476364,
               "run_attempt": 1,
-              "started_at": "2026-12-15T01:56:42Z"
+              "started_at": "2026-12-15T01:56:42Z",
+              "completed_at": "2026-12-15T02:57:56Z"
             },
             {
               "py": "3.14",
@@ -696,7 +698,7 @@
             "status": "in_progress",
             "run_id": 49442476364,
             "run_attempt": 1,
-            "started_at": "2026-12-15T01:56:03Z",
+            "started_at": "2026-12-15T02:36:42Z",
             "variants": [
               {
                 "py": "3.13",
@@ -840,7 +842,15 @@
                 "status": "in_progress",
                 "run_id": 49442476364,
                 "run_attempt": 1,
-                "started_at": "2026-12-15T01:56:03Z"
+                "started_at": "2026-12-15T02:57:34Z"
+              },
+              {
+                "py": "3.12",
+                "jax_version": "0.11.0",
+                "status": "in_progress",
+                "run_id": 49442476364,
+                "run_attempt": 1,
+                "started_at": "2026-12-15T02:57:56Z"
               }
             ]
           }

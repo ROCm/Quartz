@@ -12,7 +12,7 @@
   "pytorch_enabled": true,
   "jax_enabled": true,
   "status_json_created": "2026-12-16T00:02:34Z",
-  "status_json_last_updated": "2026-12-16T04:01:23Z",
+  "status_json_last_updated": "2026-12-16T04:01:27Z",
   "summary": {
     "overall_status": "in_progress",
     "linux": {
@@ -37,15 +37,15 @@
         "gfx117X-all"
       ],
       "urls": {
-        "tarballs": "https://therock-nightly-artifacts.s3.amazonaws.com/49679378668-linux/tarballs/",
-        "wheels": "https://therock-nightly-artifacts.s3.amazonaws.com/49679378668-linux/python/",
+        "tarballs": "https://nightly.repo.amd.com/rocm/core/tarball/",
+        "wheels": "https://nightly.repo.amd.com/rocm/whl-next/",
         "artifacts": "https://therock-nightly-artifacts.s3.amazonaws.com/49679378668-linux/index.html",
-        "deb": "https://therock-nightly-artifacts.s3.amazonaws.com/49679378668-linux/packages/deb",
-        "rpm": "https://therock-nightly-artifacts.s3.amazonaws.com/49679378668-linux/packages/rpm/x86_64"
+        "deb": "https://nightly.repo.amd.com/rocm/core/packages/<os-profile>/20261216-49679378668/",
+        "rpm": "https://nightly.repo.amd.com/rocm/core/packages/<os-profile>/20261216-49679378668/"
       },
       "rocm": {
         "build": {
-          "status": "in_progress"
+          "status": "success"
         },
         "test": {
           "success": 0,
@@ -153,10 +153,11 @@
           "completed_at": "2026-12-16T02:51:40Z"
         },
         "linux": {
-          "status": "in_progress",
+          "status": "success",
           "run_id": 49679378668,
           "run_attempt": 1,
-          "started_at": "2026-12-16T00:01:13Z"
+          "started_at": "2026-12-16T00:01:13Z",
+          "completed_at": "2026-12-16T04:00:35Z"
         }
       },
       "test": {

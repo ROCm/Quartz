@@ -12,7 +12,7 @@
   "pytorch_enabled": true,
   "jax_enabled": true,
   "status_json_created": "2026-12-17T00:01:54Z",
-  "status_json_last_updated": "2026-12-17T03:00:23Z",
+  "status_json_last_updated": "2026-12-17T03:24:24Z",
   "summary": {
     "overall_status": "in_progress",
     "linux": {
@@ -41,7 +41,7 @@
         "wheels": "https://therock-nightly-artifacts.s3.amazonaws.com/49937126204-linux/python/",
         "artifacts": "https://therock-nightly-artifacts.s3.amazonaws.com/49937126204-linux/index.html",
         "deb": "https://therock-nightly-artifacts.s3.amazonaws.com/49937126204-linux/packages/deb/",
-        "rpm": "https://therock-nightly-artifacts.s3.amazonaws.com/49937126204-linux/packages/rpm/x86_64/"
+        "rpm": "https://therock-nightly-artifacts.s3.amazonaws.com/49937126204-linux/packages/rpm/x86_64"
       },
       "rocm": {
         "build": {
@@ -81,7 +81,7 @@
       },
       "native_packages": {
         "rpm": {
-          "status": "in_progress"
+          "status": "success"
         },
         "deb": {
           "status": "in_progress"
@@ -404,10 +404,11 @@
     },
     "native_packages": {
       "rpm": {
-        "status": "in_progress",
+        "status": "success",
         "run_id": 49937126204,
         "run_attempt": 1,
-        "started_at": "2026-12-17T00:00:46Z"
+        "started_at": "2026-12-17T00:00:46Z",
+        "completed_at": "2026-12-17T03:23:48Z"
       },
       "deb": {
         "status": "in_progress",

@@ -12,7 +12,7 @@
   "pytorch_enabled": true,
   "jax_enabled": true,
   "status_json_created": "2026-12-19T00:02:25Z",
-  "status_json_last_updated": "2026-12-19T03:30:55Z",
+  "status_json_last_updated": "2026-12-19T03:48:13Z",
   "summary": {
     "overall_status": "in_progress",
     "linux": {
@@ -41,7 +41,7 @@
         "tarballs": "https://therock-nightly-artifacts.s3.amazonaws.com/50414749751-linux/tarballs/",
         "wheels": "https://therock-nightly-artifacts.s3.amazonaws.com/50414749751-linux/python/",
         "artifacts": "https://therock-nightly-artifacts.s3.amazonaws.com/50414749751-linux/index.html",
-        "deb": "https://therock-nightly-artifacts.s3.amazonaws.com/50414749751-linux/packages/deb/",
+        "deb": "https://therock-nightly-artifacts.s3.amazonaws.com/50414749751-linux/packages/deb",
         "rpm": "https://therock-nightly-artifacts.s3.amazonaws.com/50414749751-linux/packages/rpm/x86_64"
       },
       "rocm": {
@@ -85,7 +85,7 @@
           "status": "success"
         },
         "deb": {
-          "status": "in_progress"
+          "status": "success"
         }
       }
     },
@@ -218,10 +218,11 @@
         "completed_at": "2026-12-19T03:30:24Z"
       },
       "deb": {
-        "status": "in_progress",
+        "status": "success",
         "run_id": 50414749751,
         "run_attempt": 1,
-        "started_at": "2026-12-19T00:00:48Z"
+        "started_at": "2026-12-19T00:00:48Z",
+        "completed_at": "2026-12-19T03:47:38Z"
       }
     }
   }

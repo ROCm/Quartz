@@ -14,11 +14,11 @@
   "pytorch_enabled": true,
   "jax_enabled": true,
   "status_json_created": "2026-12-19T00:02:25Z",
-  "status_json_last_updated": "2026-12-19T06:35:59Z",
+  "status_json_last_updated": "2026-12-19T06:36:32Z",
   "summary": {
     "overall_status": "failure",
     "linux": {
-      "status": "in_progress",
+      "status": "failure",
       "architectures": [
         "gfx94X-dcgpu",
         "gfx110X-all",
@@ -92,9 +92,9 @@
           "skipped": 0
         },
         "test": {
-          "success": 18,
+          "success": 19,
           "failure": 0,
-          "in_progress": 1,
+          "in_progress": 0,
           "cancelled": 0,
           "skipped": 0
         }
@@ -1260,10 +1260,6 @@
       "build": {
         "linux": {
           "status": "success",
-          "run_id": 50441805519,
-          "run_attempt": 1,
-          "started_at": "2026-12-19T04:11:57Z",
-          "completed_at": "2026-12-19T06:27:08Z",
           "variants": [
             {
               "py": "3.12",
@@ -1496,10 +1492,11 @@
       "test": {
         "linux": {
           "gfx94X-dcgpu": {
-            "status": "in_progress",
+            "status": "success",
             "run_id": 50441805519,
             "run_attempt": 1,
             "started_at": "2026-12-19T04:52:13Z",
+            "completed_at": "2026-12-19T06:36:00Z",
             "variants": [
               {
                 "py": "3.12",
@@ -1621,10 +1618,11 @@
               {
                 "py": "3.12",
                 "jax_version": "0.12.1",
-                "status": "in_progress",
+                "status": "success",
                 "run_id": 50441805519,
                 "run_attempt": 1,
-                "started_at": "2026-12-19T05:12:16Z"
+                "started_at": "2026-12-19T05:12:16Z",
+                "completed_at": "2026-12-19T06:35:42Z"
               },
               {
                 "py": "3.14",

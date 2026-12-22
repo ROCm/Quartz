@@ -14,7 +14,7 @@
   "pytorch_enabled": true,
   "jax_enabled": true,
   "status_json_created": "2026-12-22T00:02:01Z",
-  "status_json_last_updated": "2026-12-22T09:54:32Z",
+  "status_json_last_updated": "2026-12-22T10:01:45Z",
   "summary": {
     "overall_status": "failure",
     "linux": {
@@ -153,9 +153,9 @@
           "skipped": 0
         },
         "test": {
-          "success": 36,
-          "failure": 12,
-          "in_progress": 8,
+          "success": 37,
+          "failure": 13,
+          "in_progress": 6,
           "cancelled": 0,
           "skipped": 0
         }
@@ -1461,18 +1461,20 @@
         },
         "windows": {
           "gfx110X-all": {
-            "status": "in_progress",
+            "status": "failure",
             "run_id": 50992638859,
             "run_attempt": 1,
             "started_at": "2026-12-22T09:04:59Z",
+            "completed_at": "2026-12-22T09:54:18Z",
             "variants": [
               {
                 "py": "3.11",
                 "torch": "nightly",
-                "status": "in_progress",
+                "status": "failure",
                 "run_id": 50992638859,
                 "run_attempt": 1,
-                "started_at": "2026-12-22T09:04:59Z"
+                "started_at": "2026-12-22T09:04:59Z",
+                "completed_at": "2026-12-22T09:54:18Z"
               },
               {
                 "py": "3.11",
@@ -1551,7 +1553,7 @@
             "run_id": 50992638859,
             "run_attempt": 1,
             "started_at": "2026-12-22T09:02:57Z",
-            "completed_at": "2026-12-22T09:51:47Z",
+            "completed_at": "2026-12-22T09:56:38Z",
             "variants": [
               {
                 "py": "3.11",
@@ -1583,10 +1585,11 @@
               {
                 "py": "3.11",
                 "torch": "release/2.14",
-                "status": "in_progress",
+                "status": "success",
                 "run_id": 50992638859,
                 "run_attempt": 1,
-                "started_at": "2026-12-22T09:20:16Z"
+                "started_at": "2026-12-22T09:20:16Z",
+                "completed_at": "2026-12-22T09:56:38Z"
               }
             ]
           },

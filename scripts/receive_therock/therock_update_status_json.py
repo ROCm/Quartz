@@ -613,6 +613,48 @@ def _run_status(workflow_run: WorkflowRunRecord) -> Status:
     return Status.in_progress
 
 
+# Suffix TheRock's `test_component.yml` puts on the name of a job that runs with
+# `continue-on-error` because its component is `expect_failure`, e.g.
+#   "test / Test rocrtst / Test rocrtst (shard 1/1) (gfx110X-all, WSL) (xfail)"
+_XFAIL_JOB_SUFFIX = "(xfail)"
+
+
+def _wsl_test_status(workflow_run: WorkflowRunRecord) -> Status:
+    """Status of a WSL test run, counting expected-to-fail jobs that failed.
+
+    GitHub concludes a run `success` even when its `(xfail)` jobs fail. WSL
+    results feed no platform or overall status, so those failures are reported
+    here without blocking a release: a completed run is the worst-of its own
+    conclusion and its finished `(xfail)` jobs. Only `(xfail)` jobs are read,
+    since any other test job that fails already fails the run, and a failed
+    `continue-on-error` notify job is not a test result.
+
+    Falls back to the run's own conclusion when it carries no job list (e.g. the
+    jobs could not be fetched).
+    """
+    run_status = _run_status(workflow_run)
+    if not workflow_run.conclusion:
+        return run_status
+    jobs = (
+        workflow_run.api_jobs
+        if workflow_run.api_jobs is not None
+        else workflow_run.jobs
+    )
+    if not jobs:
+        log.warning(
+            "WSL test run %s carries no jobs; using its conclusion %r, which "
+            "does not reflect failed (xfail) jobs",
+            workflow_run.workflow_run_id,
+            workflow_run.conclusion,
+        )
+    xfail_statuses = [
+        _job_status(j)
+        for j in jobs
+        if j.conclusion and j.name.rstrip().endswith(_XFAIL_JOB_SUFFIX)
+    ]
+    return rollup_statuses([run_status, *xfail_statuses], run_status)
+
+
 def _job_matches_arch(job_name: str, arch: str) -> bool:
     """True if `job_name` is arch-agnostic (no "Test | <arch>" segment of its
     own, e.g. the cell's shared build step) or explicitly names `arch`."""
@@ -801,13 +843,15 @@ def _create_leaf(
     if workflow_run.conclusion and workflow_run.updated_at is not None:
         completed_at = _datetime_to_z(workflow_run.updated_at)
 
+    cls = workflow_run.classification
     variants = _derive_variants(workflow_run, arch=arch)
     if arch is not None and variants:
         status = Variant.rollup_status(variants, Status.in_progress)
+    elif cls.platform == "wsl":
+        status = _wsl_test_status(workflow_run)
     else:
         status = _run_status(workflow_run)
 
-    cls = workflow_run.classification
     if cls.pipeline_type == "rocm" and cls.pipeline_phase == "build":
         # The rocm build is a single per-platform leaf fed by many notifies that
         # share the top-level run id: every build stage
@@ -2240,14 +2284,15 @@ def update_status_json(
             )
             return None
 
-        # WSL test runs (the Linux build tested on WSL runners) classify to
-        # platform `wsl`. status.json has no `wsl` slot yet, and nothing else
-        # rejects the key (`TestPhase` is a free-form dict), so this guard is
-        # what keeps `wsl` out of the document until the schema adds it.
-        if c.platform == "wsl":
+        # status.json tracks WSL only as `pipelines.rocm.test.wsl`. Other test
+        # workflows also resolve their platform from the runner label (e.g.
+        # `test_pytorch_wheels.yml`), and `TestPhase` accepts any platform key,
+        # so a non-rocm WSL run has to be rejected here.
+        if c.platform == "wsl" and c.pipeline_type != "rocm":
             log.info(
-                "platform=wsl has no status.json slot yet (workflow_run_id=%s); "
-                "skipping",
+                "platform=wsl has no status.json slot for pipeline_type=%s "
+                "(workflow_run_id=%s); skipping",
+                c.pipeline_type,
                 workflow_run.workflow_run_id,
             )
             return None

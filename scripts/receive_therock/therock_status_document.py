@@ -17,6 +17,7 @@ see docs/status_json/status_json_reference.jsonc for a full example):
   │       ├── urls
   │       ├── <rocm|pytorch|jax>      -> build {status [+ status counts for pytorch/jax]}
   │       │                              + test {status counts}
+  │       │                              [+ test_wsl {status counts}, linux rocm only]
   │       └── native_packages
   │           └── <rpm|deb>           -> {status}
   └── pipelines                       detail tree (typed; absent slots -> null)
@@ -24,7 +25,7 @@ see docs/status_json/status_json_reference.jsonc for a full example):
       │   ├── build
       │   │   └── <platform>          -> RunLeaf   (one per platform)
       │   └── test
-      │       └── <platform>
+      │       └── <platform>          linux | windows | wsl (rocm only)
       │           └── <arch>          -> RunLeaf   (one per platform,arch)
       └── native_packages
           └── <rpm|deb>               -> RunLeaf   (one per package type)
@@ -59,7 +60,7 @@ from typing import Final, Literal
 
 from pydantic import BaseModel, Field, model_serializer, model_validator
 
-SCHEMA_VERSION: Final = "2.3"
+SCHEMA_VERSION: Final = "2.4"
 
 JSONValue = str | int | float | bool | None | dict[str, "JSONValue"] | list["JSONValue"]
 JSONDict = dict[str, JSONValue]
@@ -481,11 +482,16 @@ class PipelineRollup(BaseModel):
     """One pipeline's rolled-up `build` status and `test` counts.
 
     `test_full` mirrors `test` for the sibling full-suite phase; it is `None`
-    (and dropped from the on-disk projection) unless that phase has reported."""
+    (and dropped from the on-disk projection) unless that phase has reported.
+
+    `test_wsl` counts the `test.wsl` leaves: the linux rocm build tested on WSL
+    runners. It is set only on `linux.rocm`, only once a WSL run has reported,
+    and is informational: it feeds no platform or overall status."""
 
     build: BuildRollup = Field(default_factory=BuildRollup)
     test: TestRollup = Field(default_factory=TestRollup)
     test_full: TestRollup | None = None
+    test_wsl: TestRollup | None = None
 
 
 class NativePackagesRollup(BaseModel):
@@ -568,7 +574,7 @@ class StatusDocument(BaseModel):
     # Timestamps stay `str`: they are emitted ISO-8601 with a `Z` suffix, which
     # Pydantic's native `datetime` does not round-trip (it renders `+00:00`).
     # `build_date` is a compact `YYYYMMDD` string, not a date.
-    schema_version: Literal["2.3"] = SCHEMA_VERSION
+    schema_version: Literal["2.4"] = SCHEMA_VERSION
     release_type: ReleaseType | None = None
     rocm_version: str = ""
     build_date: str = ""

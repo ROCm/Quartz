@@ -131,16 +131,21 @@ def _platform_from_test_runs_on(wr: WorkflowRunRecord) -> str:
     label passed as `test_runs_on`.
     """
     runs_on = str(wr.inputs.get("test_runs_on") or "").lower()
-    # WSL runners (e.g. `wsl-gfx1101-gpu-rocm`) test the Linux build inside WSL2
-    # on a Windows host. They get their own platform so their results never
-    # share, and overwrite, the native Linux results for the same arch.
-    if runs_on.startswith("wsl-"):
+    # Same substring checks, in the same order, as the `--platform` argument in
+    # TheRock's test_artifacts.yml, so both sides agree on a run's platform.
+    if "windows" in runs_on:
+        return "windows"
+    # WSL runners (e.g. `wsl-gfx1101-gpu-rocm`, `test-wsl-gfx120X-gpu-rocm`) test
+    # the Linux build inside WSL2 on a Windows host. They get their own platform
+    # so their results never share, and overwrite, the native Linux results for
+    # the same arch.
+    if "wsl" in runs_on:
         return "wsl"
     # Linux is the deliberate default when no runner label is present (or it
-    # names no windows runner): test_artifacts runs on linux unless explicitly
-    # dispatched onto a windows runner. This is intentional, not a missing
+    # names no windows or WSL runner): test_artifacts runs on linux unless
+    # explicitly dispatched onto one of those. This is intentional, not a missing
     # windows case -- see test_test_artifacts_defaults_to_linux_without_windows_runner.
-    return "windows" if "windows" in runs_on else "linux"
+    return "linux"
 
 
 # Shape of one GPU family token, e.g. "gfx942" or "gfx94X-dcgpu". Exposed

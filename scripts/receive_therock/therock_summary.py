@@ -190,14 +190,16 @@ def _build_platform_summary(
             )
         )
 
+    rocm_rollup = rocm or _placeholder("rocm")
     fields: dict[str, object] = {
         "status": rollup_sibling_statuses(sibling_statuses, empty_platform_status),
         "architectures": list(architectures),
         "urls": dict(urls),
-        "rocm": rocm or _placeholder("rocm"),
+        "rocm": rocm_rollup,
         "pytorch": pytorch or _placeholder("pytorch"),
     }
     if platform == "linux":
+        rocm_rollup.test_wsl = _wsl_test_rollup(doc)
         fields["jax"] = jax if jax is not None else _placeholder("jax")
         if native_packages is not None:
             fields["native_packages"] = native_packages
@@ -269,6 +271,21 @@ def _pipeline_rollup(
             )
         )
     return rollup
+
+
+def _wsl_test_rollup(doc: StatusDocument) -> TestRollup | None:
+    """Counts across `pipelines.rocm.test.wsl`, or `None` when no WSL run has
+    reported.
+
+    WSL runs test the linux rocm build, so their counts sit beside the native
+    linux `test` counts in `summary.linux.rocm`. The statuses are collected into
+    a list that is discarded, so WSL results never move the linux status,
+    `overall_status`, or the `latest_good` pointer that follows it.
+    """
+    arch_map = doc.pipelines.rocm.test.get("wsl")
+    if not arch_map:
+        return None
+    return _test_rollup(arch_map.values(), [])
 
 
 def _native_rollup(

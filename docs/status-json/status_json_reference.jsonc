@@ -19,7 +19,7 @@
 // - Tarball URLs are not enumerated; consumers use the Quartz Python helper
 //   to construct per-arch tarball filenames from the base URL + version.
 {
-  "schema_version": "2.3",
+  "schema_version": "2.4",
   "release_type": "nightly",                    // "nightly" | "rc" | "dev"
   "rocm_version": "7.13.0a20260408",            // the release version; an ASAN document keeps its `.asan` / `+asan` package marker (e.g. "7.13.0a20260408+asan") but is filed under the same folder as the release build
   "build_date": "20260408",                     // the date the owning release orchestrator run was created (a newer run taking over the document restamps it; later child runs never move it); for nightly-bkc this is the bkc run date, not the nightly date the build was cut from
@@ -66,7 +66,12 @@
       // NOT one per arch.
       "rocm": {
         "build": { "status": "success" },
-        "test":  { "success": 1, "failure": 1, "in_progress": 1, "cancelled": 0, "skipped": 0 }  // counts of matrix entries across all arches
+        "test":  { "success": 1, "failure": 1, "in_progress": 1, "cancelled": 0, "skipped": 0 },  // counts of matrix entries across all arches
+        // (schema 2.4) The linux build tested on WSL runners; counts the
+        // pipelines.rocm.test.wsl entries. Present ONLY once a WSL test run has
+        // reported. Informational: it does not feed this platform's "status" or
+        // "overall_status", so a WSL failure never blocks latest_good.
+        "test_wsl": { "success": 0, "failure": 1, "in_progress": 0, "cancelled": 0, "skipped": 0 }
       },
       "pytorch": {
         "build": { "status": "success", "success": 2, "failure": 0, "in_progress": 0, "cancelled": 0, "skipped": 0 },  // per-build detail is in pipelines.pytorch.build.linux.variants
@@ -171,6 +176,20 @@
             "status":       "in_progress",
             "started_at":   "2026-04-08T07:00:00Z",
             "completed_at": null
+          }
+        },
+        // (schema 2.4) The linux build tested on WSL runners (test_runs_on
+        // containing "wsl"). Test-only: there is no rocm.build.wsl, since WSL
+        // reuses the linux build. Present ONLY once a WSL test run has reported.
+        // "failure" if any test job failed, including expected-to-fail "(xfail)"
+        // jobs, which leave the GitHub run itself at "success".
+        "wsl": {
+          "gfx1101": {
+            "run_id":       12346800,
+            "run_attempt":  1,
+            "status":       "failure",
+            "started_at":   "2026-04-08T09:00:00Z",
+            "completed_at": "2026-04-08T09:40:00Z"
           }
         }
       }

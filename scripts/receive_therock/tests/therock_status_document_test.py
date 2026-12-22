@@ -1080,7 +1080,7 @@ def test_to_dict_keeps_zero_counts_in_summary() -> None:
 # --- schema_version migration -----------------------------------------------
 
 
-@pytest.mark.parametrize("older", ["2.0", "2.1", "2.2"])
+@pytest.mark.parametrize("older", ["2.0", "2.1", "2.2", "2.3"])
 def test_from_dict_restamps_older_minor_to_current(older: str) -> None:
     # An on-disk doc from an older minor (written before the current bump)
     # reads successfully and is restamped to the current version, so the next

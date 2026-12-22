@@ -34,7 +34,8 @@ status.json
 │     ├─ urls              tarballs, wheels, rpm/deb, artifacts index
 │     └─ <pipeline>        rocm | pytorch | jax | native_packages
 │        ├─ build          one status [+ status counts for PyTorch/JAX]
-│        └─ test           pass/fail counters
+│        ├─ test           pass/fail counters
+│        └─ test_wsl       WSL pass/fail counters (linux rocm only)
 └─ pipelines               deep per-arch / per-variant detail
 ```
 
@@ -71,6 +72,15 @@ JAX `build` may also carry counters, one per Python x framework version build.
 Those counters are optional and are absent from documents written before
 schema 2.2. Each block is described in detail in
 [What is in a status.json](#what-is-in-a-statusjson) below.
+
+WSL is not a separate platform for builds: it tests the linux `rocm` build on
+WSL runners. Its results appear in `pipelines.rocm.test.wsl.<arch>`, and their
+counters appear in `summary.linux.rocm.test_wsl` (schema 2.4). Both are present
+only once a WSL test run has reported. WSL results are informational: they do
+not feed `summary.linux.status` or `summary.overall_status`, so a WSL failure
+never holds back `latest_good.json`. For the same reason they include expected
+failures: a WSL entry is `failure` when any of its `(xfail)` jobs failed, even
+though the GitHub run itself shows `success`.
 
 > **Note:** A successful build does not guarantee that its wheels were
 > published. `urls.wheels` points to a `whl-next/` index that holds all Python wheels

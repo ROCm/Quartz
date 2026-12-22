@@ -14,7 +14,7 @@
   "pytorch_enabled": true,
   "jax_enabled": true,
   "status_json_created": "2026-12-22T00:02:01Z",
-  "status_json_last_updated": "2026-12-22T11:42:26Z",
+  "status_json_last_updated": "2026-12-22T11:46:36Z",
   "summary": {
     "overall_status": "failure",
     "linux": {
@@ -69,8 +69,8 @@
         },
         "test": {
           "success": 28,
-          "failure": 24,
-          "in_progress": 20,
+          "failure": 35,
+          "in_progress": 9,
           "cancelled": 0,
           "skipped": 0
         },
@@ -857,10 +857,11 @@
               {
                 "py": "3.11",
                 "torch": "release/2.13",
-                "status": "in_progress",
+                "status": "failure",
                 "run_id": 50969049344,
                 "run_attempt": 2,
-                "started_at": "2026-12-22T11:08:04Z"
+                "started_at": "2026-12-22T11:08:04Z",
+                "completed_at": "2026-12-22T11:32:33Z"
               }
             ]
           },
@@ -908,18 +909,20 @@
             ]
           },
           "gfx950-dcgpu": {
-            "status": "in_progress",
+            "status": "failure",
             "run_id": 50969049344,
             "run_attempt": 2,
             "started_at": "2026-12-22T06:04:34Z",
+            "completed_at": "2026-12-22T11:37:09Z",
             "variants": [
               {
                 "py": "3.11",
                 "torch": "nightly",
-                "status": "in_progress",
+                "status": "failure",
                 "run_id": 50969049344,
                 "run_attempt": 2,
-                "started_at": "2026-12-22T11:08:29Z"
+                "started_at": "2026-12-22T11:08:29Z",
+                "completed_at": "2026-12-22T11:37:09Z"
               },
               {
                 "py": "3.11",
@@ -987,10 +990,11 @@
               {
                 "py": "3.11",
                 "torch": "release/2.13",
-                "status": "in_progress",
+                "status": "failure",
                 "run_id": 50969049344,
                 "run_attempt": 2,
-                "started_at": "2026-12-22T11:08:04Z"
+                "started_at": "2026-12-22T11:08:04Z",
+                "completed_at": "2026-12-22T11:32:33Z"
               }
             ]
           },
@@ -1031,10 +1035,11 @@
               {
                 "py": "3.11",
                 "torch": "release/2.13",
-                "status": "in_progress",
+                "status": "failure",
                 "run_id": 50969049344,
                 "run_attempt": 2,
-                "started_at": "2026-12-22T11:08:04Z"
+                "started_at": "2026-12-22T11:08:04Z",
+                "completed_at": "2026-12-22T11:32:33Z"
               }
             ]
           },
@@ -1075,10 +1080,11 @@
               {
                 "py": "3.11",
                 "torch": "release/2.13",
-                "status": "in_progress",
+                "status": "failure",
                 "run_id": 50969049344,
                 "run_attempt": 2,
-                "started_at": "2026-12-22T11:08:04Z"
+                "started_at": "2026-12-22T11:08:04Z",
+                "completed_at": "2026-12-22T11:32:33Z"
               }
             ]
           },
@@ -1119,10 +1125,11 @@
               {
                 "py": "3.11",
                 "torch": "release/2.13",
-                "status": "in_progress",
+                "status": "failure",
                 "run_id": 50969049344,
                 "run_attempt": 2,
-                "started_at": "2026-12-22T11:08:04Z"
+                "started_at": "2026-12-22T11:08:04Z",
+                "completed_at": "2026-12-22T11:32:33Z"
               }
             ]
           },
@@ -1163,10 +1170,11 @@
               {
                 "py": "3.11",
                 "torch": "release/2.13",
-                "status": "in_progress",
+                "status": "failure",
                 "run_id": 50969049344,
                 "run_attempt": 2,
-                "started_at": "2026-12-22T11:08:04Z"
+                "started_at": "2026-12-22T11:08:04Z",
+                "completed_at": "2026-12-22T11:32:33Z"
               }
             ]
           },
@@ -1207,10 +1215,11 @@
               {
                 "py": "3.11",
                 "torch": "release/2.13",
-                "status": "in_progress",
+                "status": "failure",
                 "run_id": 50969049344,
                 "run_attempt": 2,
-                "started_at": "2026-12-22T11:08:04Z"
+                "started_at": "2026-12-22T11:08:04Z",
+                "completed_at": "2026-12-22T11:32:33Z"
               }
             ]
           },
@@ -1295,10 +1304,11 @@
               {
                 "py": "3.11",
                 "torch": "release/2.13",
-                "status": "in_progress",
+                "status": "failure",
                 "run_id": 50969049344,
                 "run_attempt": 2,
-                "started_at": "2026-12-22T11:08:04Z"
+                "started_at": "2026-12-22T11:08:04Z",
+                "completed_at": "2026-12-22T11:32:33Z"
               }
             ]
           },
@@ -1339,10 +1349,11 @@
               {
                 "py": "3.11",
                 "torch": "release/2.13",
-                "status": "in_progress",
+                "status": "failure",
                 "run_id": 50969049344,
                 "run_attempt": 2,
-                "started_at": "2026-12-22T11:08:04Z"
+                "started_at": "2026-12-22T11:08:04Z",
+                "completed_at": "2026-12-22T11:32:33Z"
               }
             ]
           },
@@ -1383,10 +1394,11 @@
               {
                 "py": "3.11",
                 "torch": "release/2.13",
-                "status": "in_progress",
+                "status": "failure",
                 "run_id": 50969049344,
                 "run_attempt": 2,
-                "started_at": "2026-12-22T11:08:04Z"
+                "started_at": "2026-12-22T11:08:04Z",
+                "completed_at": "2026-12-22T11:32:33Z"
               }
             ]
           },

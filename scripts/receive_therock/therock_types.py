@@ -217,8 +217,9 @@ class WorkflowSpec:
 
     # "linux"/"windows" ("" for the platform-agnostic setup and the top-level
     # release orchestrators, which fan out to both platforms). "wsl" is only
-    # resolved from `test_runs_on` (see `platform_from_test_runs_on`) and has no
-    # status.json slot yet.
+    # resolved from `test_runs_on` (see `platform_from_test_runs_on`); its runs
+    # land in status.json at `pipelines.rocm.test.wsl` and
+    # `summary.linux.rocm.test_wsl`.
     platform: str
 
     # "rocm" | "pytorch" | "jax" | "xla" | "native_packages" | "setup" |

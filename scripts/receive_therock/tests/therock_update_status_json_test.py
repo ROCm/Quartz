@@ -710,7 +710,7 @@ def test_owner_records_trigger_repository(tmp_path: Path) -> None:
         _event(_leaf_run()), repo_dir=tmp_path, commit_and_push=False
     )
     data = json.loads(_nightly_status_path(tmp_path).read_text(encoding="utf-8"))
-    assert data["schema_version"] == "2.3"
+    assert data["schema_version"] == "2.4"
     assert data["trigger_workflow_run_id"] == 27797822902
     assert data["trigger_repository"] == "ROCm/rockrel"
 
@@ -740,7 +740,8 @@ def test_upgrading_older_document_adds_trigger_repository(
     tmp_path: Path, event_type: str
 ) -> None:
     # A schema 2.2 document has no trigger_repository. Whichever event upgrades
-    # it to 2.3 also records the repository, so every 2.3 document carries it.
+    # it to the current schema also records the repository, so every document
+    # from 2.3 on carries it.
     _establish_owner(tmp_path)
     path = _nightly_status_path(tmp_path)
     data = json.loads(path.read_text(encoding="utf-8"))
@@ -751,7 +752,7 @@ def test_upgrading_older_document_adds_trigger_repository(
     run = _leaf_run() if event_type == "leaf" else _orchestrator_run()
     tusj.update_status_json(_event(run), repo_dir=tmp_path, commit_and_push=False)
     data = json.loads(path.read_text(encoding="utf-8"))
-    assert data["schema_version"] == "2.3"
+    assert data["schema_version"] == "2.4"
     assert data["trigger_workflow_run_id"] == 27797822902
     assert data["trigger_repository"] == "ROCm/rockrel"
 
@@ -4143,6 +4144,7 @@ def test_skip_workflow_names_are_all_disregarded(tmp_path: Path) -> None:
             "native_packages",
             "msi",
         ),
+        ("test_pytorch_wheels.yml", "wsl", "pytorch", "test"),
     ],
 )
 def test_completion_without_status_json_slot_leaves_document_unchanged(
@@ -4153,9 +4155,10 @@ def test_completion_without_status_json_slot_leaves_document_unchanged(
     pipeline_phase: str,
 ) -> None:
     # These classify to a slot status.json does not have (`xla`,
-    # `native_packages.msi`). A tracked run reaching an existing, owned document
-    # must be skipped before `upsert_leaf` (which would fail on the missing slot)
-    # and must leave the document unchanged.
+    # `native_packages.msi`, `pytorch.test.wsl`). A tracked run reaching an
+    # existing, owned document must be skipped before `upsert_leaf` (which would
+    # fail on the first two and create the third) and must leave the document
+    # unchanged.
     _establish_owner(tmp_path)
     status_path = _nightly_status_path(tmp_path)
     before = status_path.read_text(encoding="utf-8")
@@ -4171,23 +4174,114 @@ def test_completion_without_status_json_slot_leaves_document_unchanged(
     assert status_path.read_text(encoding="utf-8") == before
 
 
-def test_wsl_test_completion_leaves_document_unchanged(tmp_path: Path) -> None:
-    # `upsert_leaf` would accept a `wsl` platform key (`TestPhase` is a free-form
-    # dict), so this checks the explicit guard that keeps it out of the document
-    # until the schema adds a `wsl` slot.
+def test_wsl_test_completion_lands_in_its_own_slot(tmp_path: Path) -> None:
+    # A failed WSL run and a passing native linux run for the same arch each keep
+    # their own leaf. The WSL failure is counted in `test_wsl` but leaves the
+    # linux `test` counts and the linux status alone.
     _establish_owner(tmp_path)
-    status_path = _nightly_status_path(tmp_path)
-    before = status_path.read_text(encoding="utf-8")
-    run = _run(
+    linux = _run(
+        path=".github/workflows/test_artifacts.yml",
+        platform="linux",
+        pipeline_type="rocm",
+        pipeline_phase="test",
+        architectures=["gfx110X-all"],
+    )
+    wsl = _run(
         path=".github/workflows/test_artifacts.yml",
         platform="wsl",
         pipeline_type="rocm",
         pipeline_phase="test",
         architectures=["gfx110X-all"],
     )
-    out = tusj.update_status_json(_event(run), repo_dir=tmp_path, commit_and_push=False)
-    assert out is None
-    assert status_path.read_text(encoding="utf-8") == before
+    wsl.workflow_run_id = 27797822999
+    wsl.conclusion = "failure"
+    for run in (linux, wsl):
+        out = tusj.update_status_json(
+            _event(run), repo_dir=tmp_path, commit_and_push=False
+        )
+        assert out is not None
+
+    data = json.loads(_nightly_status_path(tmp_path).read_text(encoding="utf-8"))
+    rocm_test = data["pipelines"]["rocm"]["test"]
+    assert rocm_test["linux"]["gfx110X-all"]["status"] == "success"
+    assert rocm_test["wsl"]["gfx110X-all"]["status"] == "failure"
+    assert rocm_test["wsl"]["gfx110X-all"]["run_id"] == 27797822999
+
+    linux_rocm = data["summary"]["linux"]["rocm"]
+    assert linux_rocm["test"]["success"] == 1
+    assert linux_rocm["test"]["failure"] == 0
+    assert linux_rocm["test_wsl"]["failure"] == 1
+    assert data["summary"]["linux"]["status"] != "failure"
+    assert "wsl" not in data["summary"]
+
+
+_WSL_ROCRTST_JOB = (
+    "test / Test rocrtst / Test rocrtst (shard 1/1) (gfx110X-all, WSL) (xfail)"
+)
+_WSL_HIP_TESTS_JOB = (
+    "test / Test hip-tests / Test hip-tests (shard 4/4) (gfx110X-all, WSL) (xfail)"
+)
+_WSL_NOTIFY_JOB = "test / Quartz - completed - test ROCm artifacts"
+
+
+@pytest.mark.parametrize(
+    ("platform", "run_conclusion", "job_conclusions", "expected"),
+    [
+        # A failed (xfail) job fails the leaf although the run concluded success.
+        (
+            "wsl",
+            "success",
+            {_WSL_ROCRTST_JOB: "failure", _WSL_HIP_TESTS_JOB: "success"},
+            "failure",
+        ),
+        (
+            "wsl",
+            "success",
+            {_WSL_ROCRTST_JOB: "success", _WSL_HIP_TESTS_JOB: "success"},
+            "success",
+        ),
+        # A failed or still-running notify job is not a test result.
+        (
+            "wsl",
+            "success",
+            {_WSL_ROCRTST_JOB: "success", _WSL_NOTIFY_JOB: "failure"},
+            "success",
+        ),
+        (
+            "wsl",
+            "success",
+            {_WSL_ROCRTST_JOB: "success", _WSL_NOTIFY_JOB: None},
+            "success",
+        ),
+        # Passing (xfail) jobs never hide the run's own failure.
+        ("wsl", "failure", {_WSL_ROCRTST_JOB: "success"}, "failure"),
+        # Without a job list the run's conclusion stands.
+        ("wsl", "success", {}, "success"),
+        # A run that has not concluded stays in_progress.
+        ("wsl", None, {_WSL_ROCRTST_JOB: "failure"}, "in_progress"),
+        # On native linux, expected failures stay non-blocking.
+        ("linux", "success", {_WSL_ROCRTST_JOB: "failure"}, "success"),
+    ],
+)
+def test_xfail_job_failures_count_only_for_wsl(
+    platform: str,
+    run_conclusion: str | None,
+    job_conclusions: dict[str, str | None],
+    expected: str,
+) -> None:
+    run = _run(
+        path=".github/workflows/test_artifacts.yml",
+        platform=platform,
+        pipeline_type="rocm",
+        pipeline_phase="test",
+        architectures=["gfx110X-all"],
+    )
+    run.conclusion = run_conclusion
+    run.api_jobs = [
+        _job(name, conclusion=conclusion)
+        for name, conclusion in job_conclusions.items()
+    ]
+    assert tusj._create_leaf(run).status == expected
 
 
 def _test_component_run(

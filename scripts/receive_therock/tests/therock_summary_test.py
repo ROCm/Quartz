@@ -735,6 +735,41 @@ def test_test_full_phase_failure_drags_platform_once_siblings_are_terminal() -> 
     assert doc.summary.linux.status is Status.failure
 
 
+def test_wsl_test_counts_without_feeding_any_status() -> None:
+    # Every linux pipeline has reported success and the release is finalized,
+    # so only the WSL failure could pull linux or overall below success.
+    doc = StatusDocument()
+    _freeze(doc, "linux", ["gfx1101"])
+    doc.upsert_leaf("linux", "", "rocm", "build", _leaf(status=Status.success))
+    doc.upsert_leaf("linux", "gfx1101", "rocm", "test", _leaf(status=Status.success))
+    doc.upsert_leaf("linux", "", "pytorch", "build", _leaf(status=Status.success))
+    doc.upsert_leaf("linux", "", "jax", "build", _leaf(status=Status.success))
+    doc.upsert_leaf("linux", "", "native_packages", "rpm", _leaf(status=Status.success))
+    doc.upsert_leaf("linux", "", "native_packages", "deb", _leaf(status=Status.success))
+    doc.upsert_leaf("wsl", "gfx1101", "rocm", "test", _leaf(status=Status.failure))
+    doc.completed_at = "2026-04-08T02:00:00Z"
+    rebuild_summary(doc)
+
+    rocm = doc.summary.linux.rocm
+    assert rocm.test.success == 1
+    assert rocm.test.failure == 0
+    assert rocm.test_wsl is not None
+    assert rocm.test_wsl.failure == 1
+    assert doc.summary.linux.status is Status.success
+    assert doc.summary.overall_status is Status.success
+    assert doc.summary.windows.rocm.test_wsl is None
+    assert "test_wsl" not in doc.to_dict()["summary"]["windows"]["rocm"]
+
+
+def test_wsl_test_counts_absent_until_a_wsl_run_reports() -> None:
+    doc = StatusDocument()
+    _freeze(doc, "linux", ["gfx1101"])
+    doc.upsert_leaf("linux", "gfx1101", "rocm", "test", _leaf(status=Status.success))
+    rebuild_summary(doc)
+    assert doc.summary.linux.rocm.test_wsl is None
+    assert "test_wsl" not in doc.to_dict()["summary"]["linux"]["rocm"]
+
+
 def test_test_rollup_counts_cells_across_multiple_arches() -> None:
     doc = StatusDocument()
     _freeze(doc, "linux", ["gfx942", "gfx1100"])

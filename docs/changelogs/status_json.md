@@ -12,6 +12,20 @@ the same major can ignore. Layout and path changes are listed under the date
 they shipped even when they do not move `schema_version`. Entries reference the
 pull request that introduced the change.
 
+## schema_version 2.4 - Unreleased
+
+### Added
+
+- `pipelines.rocm.test.wsl.<arch>`: test results of the linux ROCm build on
+  WSL runners (`test_runs_on` containing `wsl`). There is no
+  `rocm.build.wsl`; WSL reuses the linux build. A failed expected-to-fail
+  (`(xfail)`) job makes the entry `failure`, even though GitHub concludes that
+  run `success`.
+- `summary.linux.rocm.test_wsl`: pass/fail counters over those WSL entries,
+  with the same shape as `test`. Present only once a WSL test run has reported.
+  WSL results do not feed `summary.linux.status` or `summary.overall_status`
+  (#144).
+
 ## schema_version 2.3 - 2026-11-24
 
 ### Added

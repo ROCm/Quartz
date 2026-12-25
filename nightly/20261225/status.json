@@ -12,7 +12,7 @@
   "pytorch_enabled": true,
   "jax_enabled": true,
   "status_json_created": "2026-12-25T00:01:55Z",
-  "status_json_last_updated": "2026-12-25T03:49:36Z",
+  "status_json_last_updated": "2026-12-25T04:00:18Z",
   "summary": {
     "overall_status": "in_progress",
     "linux": {
@@ -50,8 +50,8 @@
         },
         "test": {
           "success": 0,
-          "failure": 0,
-          "in_progress": 8,
+          "failure": 1,
+          "in_progress": 7,
           "cancelled": 0,
           "skipped": 0
         }
@@ -214,10 +214,11 @@
             "started_at": "2026-12-25T02:52:46Z"
           },
           "gfx94X-dcgpu": {
-            "status": "in_progress",
+            "status": "failure",
             "run_id": 51712607817,
             "run_attempt": 1,
-            "started_at": "2026-12-25T02:52:43Z"
+            "started_at": "2026-12-25T02:52:43Z",
+            "completed_at": "2026-12-25T03:59:38Z"
           },
           "gfx110X-all": {
             "status": "in_progress",

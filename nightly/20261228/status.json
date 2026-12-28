@@ -14,7 +14,7 @@
   "pytorch_enabled": true,
   "jax_enabled": true,
   "status_json_created": "2026-12-28T00:01:57Z",
-  "status_json_last_updated": "2026-12-28T09:45:28Z",
+  "status_json_last_updated": "2026-12-28T09:47:26Z",
   "summary": {
     "overall_status": "failure",
     "linux": {
@@ -155,8 +155,8 @@
         "test": {
           "success": 17,
           "failure": 16,
-          "in_progress": 2,
-          "cancelled": 21,
+          "in_progress": 1,
+          "cancelled": 22,
           "skipped": 0
         }
       }
@@ -274,10 +274,6 @@
       "build": {
         "windows": {
           "status": "failure",
-          "run_id": 52213685615,
-          "run_attempt": 1,
-          "started_at": "2026-12-28T03:01:54Z",
-          "completed_at": "2026-12-28T09:29:04Z",
           "variants": [
             {
               "py": "3.14",
@@ -654,7 +650,7 @@
             "run_id": 52213685615,
             "run_attempt": 1,
             "started_at": "2026-12-28T05:07:58Z",
-            "completed_at": "2026-12-28T05:56:34Z",
+            "completed_at": "2026-12-28T09:38:41Z",
             "variants": [
               {
                 "py": "3.11",
@@ -699,7 +695,7 @@
             "run_id": 52213685615,
             "run_attempt": 1,
             "started_at": "2026-12-28T05:05:57Z",
-            "completed_at": "2026-12-28T06:21:04Z",
+            "completed_at": "2026-12-28T09:38:41Z",
             "variants": [
               {
                 "py": "3.11",
@@ -744,7 +740,7 @@
             "run_id": 52213685615,
             "run_attempt": 1,
             "started_at": "2026-12-28T05:05:58Z",
-            "completed_at": "2026-12-28T05:56:45Z",
+            "completed_at": "2026-12-28T09:38:41Z",
             "variants": [
               {
                 "py": "3.11",
@@ -1239,7 +1235,7 @@
             "run_id": 52213685615,
             "run_attempt": 1,
             "started_at": "2026-12-28T05:31:50Z",
-            "completed_at": "2026-12-28T09:38:40Z",
+            "completed_at": "2026-12-28T09:38:41Z",
             "variants": [
               {
                 "py": "3.11",
@@ -1261,10 +1257,11 @@
               {
                 "py": "3.11",
                 "torch": "release/2.13",
-                "status": "in_progress",
+                "status": "cancelled",
                 "run_id": 52213685615,
                 "run_attempt": 1,
-                "started_at": "2026-12-28T09:28:36Z"
+                "started_at": "2026-12-28T09:28:36Z",
+                "completed_at": "2026-12-28T09:39:41Z"
               },
               {
                 "py": "3.11",

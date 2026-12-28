@@ -14,7 +14,7 @@
   "pytorch_enabled": true,
   "jax_enabled": true,
   "status_json_created": "2026-12-28T00:01:57Z",
-  "status_json_last_updated": "2026-12-28T10:09:40Z",
+  "status_json_last_updated": "2026-12-28T10:12:32Z",
   "summary": {
     "overall_status": "failure",
     "linux": {
@@ -69,8 +69,8 @@
         },
         "test": {
           "success": 54,
-          "failure": 12,
-          "in_progress": 6,
+          "failure": 13,
+          "in_progress": 5,
           "cancelled": 0,
           "skipped": 0
         },
@@ -1265,10 +1265,11 @@
             ]
           },
           "gfx110X-all": {
-            "status": "in_progress",
+            "status": "failure",
             "run_id": 52222506871,
             "run_attempt": 3,
             "started_at": "2026-12-28T06:10:11Z",
+            "completed_at": "2026-12-28T10:04:37Z",
             "variants": [
               {
                 "py": "3.11",
@@ -1300,10 +1301,11 @@
               {
                 "py": "3.11",
                 "torch": "nightly",
-                "status": "in_progress",
+                "status": "failure",
                 "run_id": 52222506871,
                 "run_attempt": 3,
-                "started_at": "2026-12-28T09:41:07Z"
+                "started_at": "2026-12-28T09:41:07Z",
+                "completed_at": "2026-12-28T10:04:37Z"
               }
             ]
           },

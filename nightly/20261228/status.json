@@ -14,7 +14,7 @@
   "pytorch_enabled": true,
   "jax_enabled": true,
   "status_json_created": "2026-12-28T00:01:57Z",
-  "status_json_last_updated": "2026-12-28T11:13:55Z",
+  "status_json_last_updated": "2026-12-28T11:15:08Z",
   "summary": {
     "overall_status": "failure",
     "linux": {
@@ -153,9 +153,9 @@
           "skipped": 0
         },
         "test": {
-          "success": 29,
+          "success": 30,
           "failure": 14,
-          "in_progress": 3,
+          "in_progress": 2,
           "cancelled": 10,
           "skipped": 0
         }
@@ -274,9 +274,6 @@
       "build": {
         "windows": {
           "status": "in_progress",
-          "run_id": 52213685615,
-          "run_attempt": 2,
-          "started_at": "2026-12-28T03:01:54Z",
           "variants": [
             {
               "py": "3.14",
@@ -650,7 +647,7 @@
             "run_id": 52213685615,
             "run_attempt": 2,
             "started_at": "2026-12-28T05:24:36Z",
-            "completed_at": "2026-12-28T10:57:57Z",
+            "completed_at": "2026-12-28T09:55:03Z",
             "variants": [
               {
                 "py": "3.11",
@@ -691,7 +688,7 @@
             ]
           },
           "gfx1151": {
-            "status": "failure",
+            "status": "in_progress",
             "run_id": 52213685615,
             "run_attempt": 2,
             "started_at": "2026-12-28T05:22:46Z",
@@ -740,7 +737,7 @@
             "run_id": 52213685615,
             "run_attempt": 2,
             "started_at": "2026-12-28T05:22:46Z",
-            "completed_at": "2026-12-28T10:28:18Z",
+            "completed_at": "2026-12-28T09:55:03Z",
             "variants": [
               {
                 "py": "3.11",
@@ -1231,7 +1228,7 @@
             ]
           },
           "gfx117X-all": {
-            "status": "failure",
+            "status": "in_progress",
             "run_id": 52213685615,
             "run_attempt": 2,
             "started_at": "2026-12-28T09:55:00Z",
@@ -1260,15 +1257,16 @@
                 "status": "in_progress",
                 "run_id": 52213685615,
                 "run_attempt": 2,
-                "started_at": "2026-12-28T09:55:04Z"
+                "started_at": "2026-12-28T11:14:26Z"
               },
               {
                 "py": "3.11",
                 "torch": "release/2.14",
-                "status": "in_progress",
+                "status": "success",
                 "run_id": 52213685615,
                 "run_attempt": 2,
-                "started_at": "2026-12-28T09:55:19Z"
+                "started_at": "2026-12-28T09:55:19Z",
+                "completed_at": "2026-12-28T11:14:16Z"
               }
             ]
           }

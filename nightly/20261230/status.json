@@ -14,11 +14,11 @@
   "pytorch_enabled": true,
   "jax_enabled": true,
   "status_json_created": "2026-12-30T00:02:08Z",
-  "status_json_last_updated": "2026-12-30T03:32:54Z",
+  "status_json_last_updated": "2026-12-30T03:33:00Z",
   "summary": {
     "overall_status": "failure",
     "linux": {
-      "status": "failure",
+      "status": "in_progress",
       "architectures": [
         "gfx94X-dcgpu",
         "gfx110X-all",
@@ -46,7 +46,7 @@
       },
       "rocm": {
         "build": {
-          "status": "failure"
+          "status": "in_progress"
         },
         "test": {
           "success": 0,
@@ -58,7 +58,7 @@
       },
       "pytorch": {
         "build": {
-          "status": "skipped"
+          "status": "in_progress"
         },
         "test": {
           "success": 0,
@@ -70,7 +70,7 @@
       },
       "jax": {
         "build": {
-          "status": "skipped"
+          "status": "in_progress"
         },
         "test": {
           "success": 0,
@@ -82,10 +82,10 @@
       },
       "native_packages": {
         "rpm": {
-          "status": "skipped"
+          "status": "in_progress"
         },
         "deb": {
-          "status": "skipped"
+          "status": "in_progress"
         }
       }
     },
@@ -147,11 +147,10 @@
     "rocm": {
       "build": {
         "linux": {
-          "status": "failure",
+          "status": "in_progress",
           "run_id": 52641851833,
-          "run_attempt": 1,
-          "started_at": "2026-12-30T00:01:07Z",
-          "completed_at": "2026-12-30T02:57:50Z"
+          "run_attempt": 2,
+          "started_at": "2026-12-30T03:31:57Z"
         },
         "windows": {
           "status": "success",

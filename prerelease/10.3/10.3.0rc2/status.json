@@ -14,7 +14,7 @@
   "pytorch_enabled": true,
   "jax_enabled": true,
   "status_json_created": "2026-12-30T18:52:02Z",
-  "status_json_last_updated": "2026-12-31T00:20:30Z",
+  "status_json_last_updated": "2026-12-31T00:20:33Z",
   "summary": {
     "overall_status": "failure",
     "linux": {
@@ -36,15 +36,15 @@
         "gfx125X-dcgpu"
       ],
       "urls": {
-        "tarballs": "https://therock-prerelease-artifacts.s3.amazonaws.com/52817145084-linux/tarballs/",
-        "wheels": "https://therock-prerelease-artifacts.s3.amazonaws.com/52817145084-linux/python/",
+        "tarballs": "https://rc.repo.amd.com/rocm/core/tarball/",
+        "wheels": "https://rc.repo.amd.com/rocm/whl-next/",
         "artifacts": "https://therock-prerelease-artifacts.s3.amazonaws.com/52817145084-linux/index.html",
-        "rpm": "https://therock-prerelease-artifacts.s3.amazonaws.com/52817145084-linux/packages/rpm/x86_64",
-        "deb": "https://therock-prerelease-artifacts.s3.amazonaws.com/52817145084-linux/packages/deb"
+        "rpm": "https://rc.repo.amd.com/rocm/core/packages/",
+        "deb": "https://rc.repo.amd.com/rocm/core/packages/"
       },
       "rocm": {
         "build": {
-          "status": "in_progress"
+          "status": "success"
         },
         "test": {
           "success": 0,
@@ -149,10 +149,11 @@
           "completed_at": "2026-12-30T21:47:33Z"
         },
         "linux": {
-          "status": "in_progress",
+          "status": "success",
           "run_id": 52817145084,
           "run_attempt": 2,
-          "started_at": "2026-12-30T21:54:55Z"
+          "started_at": "2026-12-30T21:54:55Z",
+          "completed_at": "2026-12-31T00:19:50Z"
         }
       },
       "test": {

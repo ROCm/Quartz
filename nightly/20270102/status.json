@@ -14,7 +14,7 @@
   "pytorch_enabled": true,
   "jax_enabled": true,
   "status_json_created": "2027-01-02T00:01:56Z",
-  "status_json_last_updated": "2027-01-02T07:33:52Z",
+  "status_json_last_updated": "2027-01-02T07:35:06Z",
   "summary": {
     "overall_status": "failure",
     "linux": {
@@ -77,12 +77,12 @@
       },
       "jax": {
         "build": {
-          "status": "in_progress",
-          "success": 22,
+          "status": "success",
+          "success": 24,
           "failure": 0,
-          "in_progress": 1,
+          "in_progress": 0,
           "cancelled": 0,
-          "skipped": 2
+          "skipped": 1
         },
         "test": {
           "success": 0,
@@ -425,7 +425,7 @@
     "jax": {
       "build": {
         "linux": {
-          "status": "in_progress",
+          "status": "success",
           "variants": [
             {
               "py": "3.14",
@@ -592,10 +592,11 @@
             {
               "py": "3.13",
               "jax_version": "main",
-              "status": "in_progress",
+              "status": "success",
               "run_id": 53259119666,
               "run_attempt": 1,
-              "started_at": "2027-01-02T06:20:29Z"
+              "started_at": "2027-01-02T06:20:29Z",
+              "completed_at": "2027-01-02T07:34:23Z"
             },
             {
               "py": "3.12",
@@ -627,11 +628,11 @@
             {
               "py": "3.12",
               "jax_version": "tip",
-              "status": "skipped",
+              "status": "success",
               "run_id": 53259119666,
               "run_attempt": 1,
               "started_at": "2027-01-02T06:18:15Z",
-              "completed_at": "2027-01-02T06:18:15Z"
+              "completed_at": "2027-01-02T07:22:01Z"
             },
             {
               "py": "3.13",
@@ -661,7 +662,7 @@
             "run_id": 53259119666,
             "run_attempt": 1,
             "started_at": "2027-01-02T06:58:44Z",
-            "completed_at": "2027-01-02T07:21:51Z",
+            "completed_at": "2027-01-02T07:34:35Z",
             "variants": [
               {
                 "py": "3.12",
